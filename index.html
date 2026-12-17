@@ -65,7 +65,7 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Nastaliq Urdu", sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -77,16 +77,15 @@
     header {
       background: var(--header-bg);
       color: var(--header-text);
-      padding: 14px 20px;
+      padding: 12px 20px;
       display: flex;
-      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
       border-bottom: 1px solid var(--border);
     }
-    header h1 { font-size: 1.2rem; font-weight: 700; }
-    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    header h1 { font-size: 1.15rem; font-weight: 700; }
+    .header-actions { display: flex; align-items: center; gap: 10px; position: relative; }
 
     select, input[type="text"], input[type="file"] {
       padding: 8px 12px;
@@ -119,6 +118,68 @@
     button.danger { background: var(--danger); color: #ffffff; }
     button.active-voice { background: #16a34a; animation: pulse 1.2s infinite; }
 
+    /* Three-Dot More Options Menu */
+    .more-menu-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+    .icon-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      font-size: 1.2rem;
+      line-height: 1;
+      border-radius: 8px;
+    }
+    header .icon-btn {
+      background: rgba(255,255,255,0.12);
+      color: var(--header-text);
+      border-color: rgba(255,255,255,0.2);
+    }
+    .dropdown-menu {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+      min-width: 220px;
+      z-index: 1000;
+      padding: 6px;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .dropdown-menu.open { display: flex; }
+    .dropdown-menu button,
+    .dropdown-menu label.menu-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: var(--text);
+      font-weight: 500;
+      font-size: 0.88rem;
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+    .dropdown-menu button:hover,
+    .dropdown-menu label.menu-item:hover {
+      background: var(--surface-alt);
+      opacity: 1;
+    }
+    .dropdown-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
     @keyframes pulse {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.7; }
@@ -126,12 +187,12 @@
 
     .layout {
       flex: 1;
-      max-width: 1320px;
+      max-width: 1280px;
       width: 100%;
       margin: 18px auto;
       padding: 0 16px;
       display: grid;
-      grid-template-columns: 1fr 340px;
+      grid-template-columns: 1fr 330px;
       gap: 18px;
     }
 
@@ -143,13 +204,13 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 18px;
+      padding: 16px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
       margin-bottom: 16px;
     }
 
     .card h2, .card h3 {
-      font-size: 1.05rem;
+      font-size: 1rem;
       margin-bottom: 10px;
       display: flex;
       justify-content: space-between;
@@ -161,7 +222,6 @@
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
-      margin-top: 10px;
     }
 
     .pdf-nav {
@@ -182,21 +242,40 @@
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-radius: 8px;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .lang-pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--active-bg);
+      color: var(--primary);
     }
 
     .reader-area {
       margin-top: 12px;
-      padding: 16px;
+      padding: 18px;
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-radius: 10px;
-      min-height: 320px;
-      max-height: 60vh;
+      min-height: 340px;
+      max-height: 62vh;
       overflow-y: auto;
-      font-size: 1.03rem;
-      line-height: 1.8;
+      font-size: 1.05rem;
+      line-height: 1.9;
+    }
+    .reader-area.rtl {
+      direction: rtl;
+      text-align: right;
+      font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", Tahoma, sans-serif;
     }
 
     .segment {
@@ -221,7 +300,7 @@
 
     .badge {
       display: inline-block;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       padding: 2px 6px;
       border-radius: 4px;
@@ -233,7 +312,7 @@
     [data-theme="contrast"] .badge { color: #000000; }
 
     .list-box {
-      max-height: 220px;
+      max-height: 200px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -245,20 +324,13 @@
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-radius: 8px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
-    .list-item-actions {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .list-item button {
-      padding: 4px 10px;
-      font-size: 0.8rem;
-    }
+    .list-item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .list-item button { padding: 4px 10px; font-size: 0.78rem; }
 
     .dict-result {
       margin-top: 10px;
@@ -267,10 +339,11 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 0.9rem;
+      min-height: 54px;
     }
 
     .shortcuts-hint {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--text-muted);
       margin-top: 10px;
     }
@@ -279,24 +352,34 @@
 
     footer {
       text-align: center;
-      padding: 14px;
+      padding: 12px;
       background: var(--header-bg);
       color: var(--header-text);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       border-top: 1px solid var(--border);
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>Smart Document Reader &amp; Highlight Scanner</h1>
+    <h1>Smart Document Reader</h1>
     <div class="header-actions">
-      <label for="themeSelect" style="font-size:0.85rem;">Theme:</label>
-      <select id="themeSelect" aria-label="Select Theme">
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-        <option value="contrast">High Contrast</option>
-      </select>
+      <div class="more-menu-wrapper">
+        <button id="headerMoreBtn" class="icon-btn" title="More Options" aria-label="More Options">&#8942;</button>
+        <div id="headerMoreMenu" class="dropdown-menu">
+          <div style="padding:6px 12px; font-size:0.78rem; color:var(--text-muted); font-weight:700;">THEME</div>
+          <button data-theme-choice="light">Light Theme</button>
+          <button data-theme-choice="dark">Dark Theme</button>
+          <button data-theme-choice="contrast">High Contrast</button>
+          <div class="dropdown-divider"></div>
+          <div style="padding:6px 12px; font-size:0.78rem; color:var(--text-muted); font-weight:700;">TOOLS</div>
+          <button id="scanAgainBtn">Re-scan Highlights</button>
+          <button id="bookmarkBtn">Save Bookmark</button>
+          <button id="voiceCmdBtn">Voice Commands: Off</button>
+          <button id="downloadWavBtn">Download Audio (WAV)</button>
+          <button id="exportBookmarksBtn">Export Bookmarks (JSON)</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -304,53 +387,44 @@
     <!-- Left / Main Column -->
     <section>
       <div class="card">
-        <h2>Upload Document (PDF, DOCX, TXT, MD, HTML, Image OCR)</h2>
-        <div class="toolbar">
-          <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.html,.htm,image/*" />
-          <button id="scanAgainBtn" class="secondary">Re-scan Highlights</button>
-          <button id="downloadWavBtn" class="secondary">Download Audio (WAV)</button>
+        <div class="toolbar" style="justify-content: space-between;">
+          <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.html,.htm,image/*" style="flex:1; min-width:220px;" />
+          <div class="toolbar">
+            <button id="playBtn">&#9654; Play</button>
+            <button id="pauseBtn" class="secondary">&#10074;&#10074; Pause</button>
+            <button id="back10Btn" class="secondary" title="Rewind 10s">Rewind 10s</button>
+            <button id="fwd10Btn" class="secondary" title="Fast Forward 10s">Fast Forward 10s</button>
+            <select id="speedSelect" aria-label="Playback Speed" title="Playback Speed">
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="1.75">1.75x</option>
+              <option value="2">2.0x</option>
+            </select>
+          </div>
         </div>
 
-        <!-- PDF Page-by-Page Streaming Navigation -->
+        <!-- PDF Page-by-Page Navigation -->
         <div id="pdfNav" class="pdf-nav">
-          <button id="prevPageBtn" class="secondary">&larr; Prev Page</button>
-          <span id="pageInfo" style="font-weight:600; font-size:0.9rem;">Page 1 / 1</span>
-          <button id="nextPageBtn" class="secondary">Next Page &rarr;</button>
+          <button id="prevPageBtn" class="secondary">&larr; Prev</button>
+          <span id="pageInfo" style="font-weight:600; font-size:0.88rem;">Page 1 / 1</span>
+          <button id="nextPageBtn" class="secondary">Next &rarr;</button>
         </div>
 
-        <div id="statusBar" class="status-bar">
-          Ready. Upload a PDF, DOCX, TXT, MD, HTML, or Image file to start reading and scanning highlights.
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Playback &amp; Voice Controls</h2>
-        <div class="toolbar">
-          <button id="playBtn">Play</button>
-          <button id="pauseBtn" class="secondary">Pause</button>
-          <button id="stopBtn" class="danger">Stop</button>
-          <button id="back10Btn" class="secondary">-10s</button>
-          <button id="fwd10Btn" class="secondary">+10s</button>
-          <label for="speedSelect" style="font-size:0.85rem; margin-left:4px;">Speed:</label>
-          <select id="speedSelect" aria-label="Playback Speed">
-            <option value="0.75">0.75x</option>
-            <option value="1" selected>1.0x</option>
-            <option value="1.25">1.25x</option>
-            <option value="1.5">1.5x</option>
-            <option value="1.75">1.75x</option>
-            <option value="2">2.0x</option>
-          </select>
-          <button id="voiceCmdBtn" class="secondary">Voice Commands: Off</button>
-          <button id="bookmarkBtn">Save Bookmark</button>
-        </div>
-        <div class="shortcuts-hint">
-          Keyboard Shortcuts: <strong>Space</strong> = Play/Pause &bull; <strong>Left / Right Arrow</strong> = Previous / Next segment &bull; <strong>Double-click any word</strong> = Quick Dictionary &bull; <strong>Click any sentence</strong> = Jump &amp; Read
+        <div class="status-bar">
+          <span id="statusText">Ready. Upload a PDF, DOCX, TXT, MD, HTML, or Image. Language is auto-detected.</span>
+          <span id="detectedLangBadge" class="lang-pill" style="display:none;">Auto</span>
         </div>
 
         <div id="readerArea" class="reader-area">
           <p style="color: var(--text-muted);">
-            Your document content will appear here. Highlighted sections (from PDF annotations, HTML &lt;mark&gt;/background colors, ==text== in TXT/MD, or highlighted regions in images via OCR) are automatically detected and announced as <em>Highlighted word</em>, <em>Highlighted line</em>, or <em>Highlighted paragraph</em>.
+            Your document content will appear here. Both <strong>English</strong> and <strong>Urdu (اردو)</strong> are automatically detected when you upload a file or click Play.
           </p>
+        </div>
+
+        <div class="shortcuts-hint">
+          <strong>Space</strong> = Play/Pause &bull; <strong>&larr;/&rarr;</strong> = Rewind/Forward &bull; <strong>Double-click word</strong> = Quick Dictionary &bull; Extra tools are in the <strong>&#8942;</strong> menu.
         </div>
       </div>
     </section>
@@ -358,32 +432,33 @@
     <!-- Right / Sidebar Column -->
     <aside>
       <div class="card">
-        <h3>
-          <span>Highlights (<span id="highlightCount">0</span>)</span>
-        </h3>
+        <h3>Quick Dictionary (EN &#8644; UR)</h3>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <select id="dictLangSelect" aria-label="Dictionary Direction">
+            <option value="en|ur">English &rarr; Urdu (انگلش سے اردو)</option>
+            <option value="ur|en">Urdu &rarr; English (اردو سے انگلش)</option>
+          </select>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="dictInput" placeholder="Enter word..." style="flex:1;" />
+            <button id="dictSearchBtn">Lookup</button>
+          </div>
+        </div>
+        <div id="dictResult" class="dict-result">
+          Search a word or double-click any word in the reader.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Highlights (<span id="highlightCount">0</span>)</h3>
         <div id="highlightsList" class="list-box">
           <p style="font-size:0.85rem; color:var(--text-muted);">No highlights detected yet.</p>
         </div>
       </div>
 
       <div class="card">
-        <h3>
-          <span>Smart Bookmarks (<span id="bookmarkCount">0</span>)</span>
-          <button id="exportBookmarksBtn" class="secondary" style="padding:4px 8px; font-size:0.78rem;">Export JSON</button>
-        </h3>
+        <h3>Smart Bookmarks (<span id="bookmarkCount">0</span>)</h3>
         <div id="bookmarksList" class="list-box">
           <p style="font-size:0.85rem; color:var(--text-muted);">No bookmarks saved yet.</p>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Quick Dictionary</h3>
-        <div style="display:flex; gap:6px;">
-          <input type="text" id="dictInput" placeholder="Enter word..." style="flex:1;" />
-          <button id="dictSearchBtn">Lookup</button>
-        </div>
-        <div id="dictResult" class="dict-result">
-          Search a word or double-click any word in the reader.
         </div>
       </div>
     </aside>
@@ -396,14 +471,13 @@
   </footer>
 
   <script>
-    // Configure PDF.js worker
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
 
     // State
-    let segments = []; // { text: string, isHighlight: boolean, highlightType: string|null, page: number }
+    let segments = [];
     let currentIndex = 0;
     let isPlaying = false;
     let isPaused = false;
@@ -415,9 +489,20 @@
     let bookmarks = JSON.parse(localStorage.getItem("smart_reader_bookmarks") || "[]");
     let recognition = null;
     let voiceActive = false;
+    let availableVoices = [];
+
+    // Load TTS voices
+    function loadVoices() {
+      availableVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    }
+    loadVoices();
+    if (window.speechSynthesis && window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
 
     // Elements
-    const themeSelect = document.getElementById("themeSelect");
+    const headerMoreBtn = document.getElementById("headerMoreBtn");
+    const headerMoreMenu = document.getElementById("headerMoreMenu");
     const fileInput = document.getElementById("fileInput");
     const scanAgainBtn = document.getElementById("scanAgainBtn");
     const downloadWavBtn = document.getElementById("downloadWavBtn");
@@ -425,11 +510,11 @@
     const prevPageBtn = document.getElementById("prevPageBtn");
     const nextPageBtn = document.getElementById("nextPageBtn");
     const pageInfo = document.getElementById("pageInfo");
-    const statusBar = document.getElementById("statusBar");
+    const statusText = document.getElementById("statusText");
+    const detectedLangBadge = document.getElementById("detectedLangBadge");
     const readerArea = document.getElementById("readerArea");
     const playBtn = document.getElementById("playBtn");
     const pauseBtn = document.getElementById("pauseBtn");
-    const stopBtn = document.getElementById("stopBtn");
     const back10Btn = document.getElementById("back10Btn");
     const fwd10Btn = document.getElementById("fwd10Btn");
     const speedSelect = document.getElementById("speedSelect");
@@ -440,12 +525,50 @@
     const bookmarksList = document.getElementById("bookmarksList");
     const bookmarkCount = document.getElementById("bookmarkCount");
     const exportBookmarksBtn = document.getElementById("exportBookmarksBtn");
+    const dictLangSelect = document.getElementById("dictLangSelect");
     const dictInput = document.getElementById("dictInput");
     const dictSearchBtn = document.getElementById("dictSearchBtn");
     const dictResult = document.getElementById("dictResult");
     const hiddenCanvas = document.getElementById("hiddenCanvas");
 
-    // Helper: Classify highlight announcement by word count
+    // Three-dot menu toggle
+    headerMoreBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      headerMoreMenu.classList.toggle("open");
+    });
+    document.addEventListener("click", () => headerMoreMenu.classList.remove("open"));
+    headerMoreMenu.addEventListener("click", (e) => e.stopPropagation());
+
+    // Theme switching inside menu
+    document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.documentElement.setAttribute("data-theme", btn.dataset.themeChoice);
+        headerMoreMenu.classList.remove("open");
+      });
+    });
+
+    // Auto Language Detection (Urdu/Arabic Unicode vs English)
+    function detectLanguage(text) {
+      if (!text) return "en-US";
+      const urduChars = (text.match(/[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/g) || []).length;
+      const latinChars = (text.match(/[a-zA-Z]/g) || []).length;
+      if (urduChars > 0 && urduChars >= latinChars * 0.25) {
+        return "ur-PK";
+      }
+      return "en-US";
+    }
+
+    function pickBestVoice(langCode) {
+      if (!availableVoices.length) loadVoices();
+      const short = langCode.split("-")[0].toLowerCase();
+      return (
+        availableVoices.find((v) => v.lang.toLowerCase() === langCode.toLowerCase()) ||
+        availableVoices.find((v) => v.lang.toLowerCase().startsWith(short)) ||
+        availableVoices.find((v) => short === "ur" && v.lang.toLowerCase().startsWith("hi")) ||
+        null
+      );
+    }
+
     function getHighlightLabel(text) {
       const words = text.trim().split(/\s+/).filter(Boolean).length;
       if (words <= 3) return "Highlighted word";
@@ -454,20 +577,24 @@
     }
 
     function setStatus(msg) {
-      statusBar.textContent = msg;
+      statusText.textContent = msg;
     }
 
-    // Theme switching
-    themeSelect.addEventListener("change", (e) => {
-      document.documentElement.setAttribute("data-theme", e.target.value);
-    });
+    function updateLangUI(langCode) {
+      detectedLangBadge.style.display = "inline-block";
+      if (langCode.startsWith("ur")) {
+        detectedLangBadge.textContent = "Detected: Urdu (اردو)";
+        readerArea.classList.add("rtl");
+      } else {
+        detectedLangBadge.textContent = "Detected: English";
+        readerArea.classList.remove("rtl");
+      }
+    }
 
     // Speed control
     speedSelect.addEventListener("change", (e) => {
       speechRate = parseFloat(e.target.value);
-      if (isPlaying && !isPaused) {
-        speakFromIndex(currentIndex);
-      }
+      if (isPlaying && !isPaused) speakFromIndex(currentIndex);
     });
 
     // File Upload Handler
@@ -515,23 +642,22 @@
       }
     });
 
-    // PDF Page-by-Page Streaming
+    // PDF Page-by-Page Loading
     async function loadPdfPage(pageNum) {
       if (!currentPdf) return;
       currentPage = Math.max(1, Math.min(pageNum, totalPages));
       pageInfo.textContent = `Page ${currentPage} / ${totalPages}`;
       prevPageBtn.disabled = currentPage <= 1;
       nextPageBtn.disabled = currentPage >= totalPages;
-      setStatus(`Streaming PDF page ${currentPage} of ${totalPages}...`);
+      setStatus(`Loading PDF page ${currentPage} of ${totalPages}...`);
 
       const page = await currentPdf.getPage(currentPage);
       const textContent = await page.getTextContent();
       const annotations = await page.getAnnotations();
 
-      // Identify highlight annotation rects
       const highlightRects = annotations
         .filter((a) => a.subtype === "Highlight" && a.rect)
-        .map((a) => a.rect); // [x1, y1, x2, y2]
+        .map((a) => a.rect);
 
       const newSegments = [];
       let buffer = "";
@@ -564,15 +690,11 @@
           (r) => ix >= r[0] - 4 && ix <= r[2] + 4 && iy >= r[1] - 4 && iy <= r[3] + 4
         );
 
-        if (inHighlight !== bufferHighlighted && buffer.trim()) {
-          flush();
-        }
+        if (inHighlight !== bufferHighlighted && buffer.trim()) flush();
         bufferHighlighted = inHighlight;
         buffer += str + " ";
 
-        if (/[.!?]$/.test(str.trim()) && buffer.length > 40) {
-          flush();
-        }
+        if (/[.!?۔؟]$/.test(str.trim()) && buffer.length > 35) flush();
       }
       flush();
 
@@ -581,7 +703,7 @@
         : [{ text: "(No selectable text found on this page.)", isHighlight: false, highlightType: null, page: currentPage }];
       currentIndex = 0;
       renderReader();
-      setStatus(`PDF Page ${currentPage}/${totalPages} loaded. Found ${segments.filter(s => s.isHighlight).length} highlight(s).`);
+      setStatus(`PDF Page ${currentPage}/${totalPages} loaded. Highlights: ${segments.filter(s => s.isHighlight).length}`);
     }
 
     prevPageBtn.addEventListener("click", () => {
@@ -590,7 +712,6 @@
         loadPdfPage(currentPage - 1);
       }
     });
-
     nextPageBtn.addEventListener("click", () => {
       if (currentPdf && currentPage < totalPages) {
         stopSpeech();
@@ -598,7 +719,7 @@
       }
     });
 
-    // HTML / DOCX Parser (detects <mark> and inline background-color)
+    // HTML / DOCX Parser
     function parseHtmlToSegments(htmlString, pageNum) {
       const parser = new DOMParser();
       const doc = parser.parseFromString(htmlString, "text/html");
@@ -609,19 +730,12 @@
           const text = node.textContent.replace(/\s+/g, " ").trim();
           if (!text) return;
           if (isHighlighted) {
-            newSegments.push({
-              text,
-              isHighlight: true,
-              highlightType: getHighlightLabel(text),
-              page: pageNum
-            });
+            newSegments.push({ text, isHighlight: true, highlightType: getHighlightLabel(text), page: pageNum });
           } else {
-            const parts = text.match(/[^.!?]+[.!?]+|[^.!?]+/g) || [text];
+            const parts = text.match(/[^.!?۔؟]+[.!?۔؟]+|[^.!?۔؟]+/g) || [text];
             parts.forEach((p) => {
               const t = p.trim();
-              if (t) {
-                newSegments.push({ text: t, isHighlight: false, highlightType: null, page: pageNum });
-              }
+              if (t) newSegments.push({ text: t, isHighlight: false, highlightType: null, page: pageNum });
             });
           }
           return;
@@ -642,7 +756,7 @@
       renderReader();
     }
 
-    // TXT / MD Parser (detects ==text== highlight syntax)
+    // TXT / MD Parser
     function parsePlainTextToSegments(text, pageNum) {
       const regex = /(==[\s\S]*?==)/g;
       const parts = text.split(regex);
@@ -652,21 +766,12 @@
         if (!part) return;
         if (part.startsWith("==") && part.endsWith("==") && part.length > 4) {
           const inner = part.slice(2, -2).trim();
-          if (inner) {
-            newSegments.push({
-              text: inner,
-              isHighlight: true,
-              highlightType: getHighlightLabel(inner),
-              page: pageNum
-            });
-          }
+          if (inner) newSegments.push({ text: inner, isHighlight: true, highlightType: getHighlightLabel(inner), page: pageNum });
         } else {
-          const sentences = part.match(/[^.!?\n]+[.!?]?/g) || [part];
+          const sentences = part.match(/[^.!?۔؟\n]+[.!?۔؟]?/g) || [part];
           sentences.forEach((s) => {
             const t = s.trim();
-            if (t) {
-              newSegments.push({ text: t, isHighlight: false, highlightType: null, page: pageNum });
-            }
+            if (t) newSegments.push({ text: t, isHighlight: false, highlightType: null, page: pageNum });
           });
         }
       });
@@ -676,21 +781,17 @@
       renderReader();
     }
 
-    // Image OCR + Highlighter Color Detection (Yellow, Green, Blue, Pink)
+    // Image OCR (English + Urdu) + Highlighter Detection
     function isHighlighterColor(r, g, b) {
-      // Yellow highlighter
       if (r > 190 && g > 190 && b < 140) return true;
-      // Green highlighter
       if (g > 180 && r < 180 && b < 160 && g > r + 25) return true;
-      // Blue / Cyan highlighter
       if (b > 180 && r < 160 && g > 140) return true;
-      // Pink / Magenta highlighter
       if (r > 190 && b > 140 && g < 160) return true;
       return false;
     }
 
     async function processImageOcrWithHighlights(file) {
-      setStatus("Running OCR and scanning highlighter colors (Yellow/Green/Blue/Pink)...");
+      setStatus("Running OCR (English + Urdu) and scanning highlights...");
       const imgUrl = URL.createObjectURL(file);
       const img = new Image();
       img.src = imgUrl;
@@ -701,7 +802,7 @@
       const ctx = hiddenCanvas.getContext("2d");
       ctx.drawImage(img, 0, 0);
 
-      const { data } = await Tesseract.recognize(file, "eng", {
+      const { data } = await Tesseract.recognize(file, "eng+urd", {
         logger: (m) => {
           if (m.status === "recognizing text") {
             setStatus(`OCR progress: ${Math.round(m.progress * 100)}%`);
@@ -723,9 +824,7 @@
         let totalSamples = 0;
         for (let i = 0; i < imgData.length; i += step) {
           totalSamples++;
-          if (isHighlighterColor(imgData[i], imgData[i + 1], imgData[i + 2])) {
-            colorHits++;
-          }
+          if (isHighlighterColor(imgData[i], imgData[i + 1], imgData[i + 2])) colorHits++;
         }
         const isHighlighted = totalSamples > 0 && colorHits / totalSamples > 0.12;
         newSegments.push({
@@ -740,13 +839,16 @@
       segments = newSegments;
       currentIndex = 0;
       renderReader();
-      setStatus(`OCR complete. Found ${segments.filter(s => s.isHighlight).length} highlighted line(s).`);
+      setStatus(`OCR complete. Found ${segments.filter(s => s.isHighlight).length} highlight(s).`);
     }
 
     // Render Reader & Sidebar Highlights
     function renderReader() {
       readerArea.innerHTML = "";
       highlightsList.innerHTML = "";
+
+      const fullSample = segments.slice(0, 15).map((s) => s.text).join(" ");
+      updateLangUI(detectLanguage(fullSample));
 
       let hCount = 0;
       segments.forEach((seg, idx) => {
@@ -797,16 +899,16 @@
       });
     }
 
-    // Re-scan button
     scanAgainBtn.addEventListener("click", () => {
       segments.forEach((s) => {
         if (s.isHighlight) s.highlightType = getHighlightLabel(s.text);
       });
       renderReader();
       setStatus("Highlights re-scanned.");
+      headerMoreMenu.classList.remove("open");
     });
 
-    // Speech Synthesis Playback with Highlight Announcement
+    // Speech Synthesis with Automatic Language Detection
     function stopSpeech() {
       window.speechSynthesis.cancel();
       isPlaying = false;
@@ -829,15 +931,21 @@
       updateActiveSegmentUI();
 
       const seg = segments[idx];
-      const prefix = seg.isHighlight ? `${seg.highlightType}. ` : "";
+      const detectedLang = detectLanguage(seg.text);
+      updateLangUI(detectedLang);
+
+      const prefix = seg.isHighlight ? (detectedLang.startsWith("ur") ? "ہائی لائٹ شدہ حصہ۔ " : `${seg.highlightType}. `) : "";
       const utterance = new SpeechSynthesisUtterance(prefix + seg.text);
+      utterance.lang = detectedLang;
       utterance.rate = speechRate;
+
+      const voice = pickBestVoice(detectedLang);
+      if (voice) utterance.voice = voice;
 
       utterance.onend = () => {
         if (isPlaying && !isPaused) {
-          if (currentIndex + 1 < segments.length) {
-            speakFromIndex(currentIndex + 1);
-          } else {
+          if (currentIndex + 1 < segments.length) speakFromIndex(currentIndex + 1);
+          else {
             stopSpeech();
             setStatus("Finished reading.");
           }
@@ -845,7 +953,7 @@
       };
 
       window.speechSynthesis.speak(utterance);
-      setStatus(`Reading segment ${idx + 1}/${segments.length}${seg.isHighlight ? " (" + seg.highlightType + ")" : ""}`);
+      setStatus(`Reading ${idx + 1}/${segments.length} [${detectedLang.startsWith("ur") ? "Urdu" : "English"}]`);
     }
 
     playBtn.addEventListener("click", () => {
@@ -866,20 +974,10 @@
       }
     });
 
-    stopBtn.addEventListener("click", () => {
-      stopSpeech();
-      setStatus("Stopped.");
-    });
+    back10Btn.addEventListener("click", () => speakFromIndex(Math.max(0, currentIndex - 1)));
+    fwd10Btn.addEventListener("click", () => speakFromIndex(Math.min(segments.length - 1, currentIndex + 1)));
 
-    back10Btn.addEventListener("click", () => {
-      speakFromIndex(Math.max(0, currentIndex - 1));
-    });
-
-    fwd10Btn.addEventListener("click", () => {
-      speakFromIndex(Math.min(segments.length - 1, currentIndex + 1));
-    });
-
-    // Keyboard Shortcuts (Space, Left/Right Arrows)
+    // Keyboard Shortcuts
     document.addEventListener("keydown", (e) => {
       const tag = e.target.tagName.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
@@ -896,7 +994,7 @@
       }
     });
 
-    // Voice Commands (Play/Start, Pause, Stop, Next, Back/Previous, Bookmark)
+    // Voice Commands
     function initVoiceCommands() {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
@@ -910,18 +1008,14 @@
 
       recognition.onresult = (event) => {
         const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
-        setStatus(`Voice command heard: "${transcript}"`);
+        setStatus(`Voice command: "${transcript}"`);
         if (transcript.includes("play") || transcript.includes("start")) playBtn.click();
         else if (transcript.includes("pause")) pauseBtn.click();
-        else if (transcript.includes("stop")) stopBtn.click();
-        else if (transcript.includes("next")) fwd10Btn.click();
-        else if (transcript.includes("back") || transcript.includes("previous")) back10Btn.click();
+        else if (transcript.includes("next") || transcript.includes("forward")) fwd10Btn.click();
+        else if (transcript.includes("back") || transcript.includes("rewind") || transcript.includes("previous")) back10Btn.click();
         else if (transcript.includes("bookmark")) bookmarkBtn.click();
       };
-
-      recognition.onend = () => {
-        if (voiceActive) recognition.start();
-      };
+      recognition.onend = () => { if (voiceActive) recognition.start(); };
     }
 
     voiceCmdBtn.addEventListener("click", () => {
@@ -937,6 +1031,7 @@
         voiceCmdBtn.textContent = "Voice Commands: Off";
         voiceCmdBtn.classList.remove("active-voice");
       }
+      headerMoreMenu.classList.remove("open");
     });
 
     // Smart Bookmarks & JSON Export
@@ -958,9 +1053,7 @@
           </div>
         `;
         div.querySelector("[data-bm-jump]").addEventListener("click", async () => {
-          if (currentPdf && b.page !== currentPage) {
-            await loadPdfPage(b.page);
-          }
+          if (currentPdf && b.page !== currentPage) await loadPdfPage(b.page);
           speakFromIndex(Math.min(b.index || 0, Math.max(0, segments.length - 1)));
         });
         div.querySelector("[data-bm-del]").addEventListener("click", () => {
@@ -985,6 +1078,7 @@
       localStorage.setItem("smart_reader_bookmarks", JSON.stringify(bookmarks));
       renderBookmarks();
       setStatus("Bookmark saved.");
+      headerMoreMenu.classList.remove("open");
     });
 
     exportBookmarksBtn.addEventListener("click", () => {
@@ -995,33 +1089,61 @@
       a.download = "smart_reader_bookmarks.json";
       a.click();
       URL.revokeObjectURL(url);
+      headerMoreMenu.classList.remove("open");
     });
 
-    // Quick Dictionary (Search + Double-Click)
+    // Bilingual Quick Dictionary (English <-> Urdu)
     async function lookupWord(word) {
-      const clean = word.replace(/[^a-zA-Z-]/g, "").trim();
+      const clean = word.trim();
       if (!clean) return;
       dictInput.value = clean;
+      const pair = dictLangSelect.value; // "en|ur" or "ur|en"
       dictResult.textContent = `Looking up "${clean}"...`;
+
       try {
-        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`);
-        if (!res.ok) throw new Error("Word not found.");
-        const data = await res.json();
-        const meaning = data[0]?.meanings?.[0]?.definitions?.[0]?.definition || "No definition found.";
-        const pos = data[0]?.meanings?.[0]?.partOfSpeech || "";
-        dictResult.innerHTML = `<strong>${clean}</strong> <em>(${pos})</em><br/>${meaning}`;
+        const transRes = await fetch(
+          `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${encodeURIComponent(pair)}`
+        );
+        const transData = await transRes.json();
+        const translatedText = transData?.responseData?.translatedText || "No translation found.";
+
+        let html = `<div><strong>${clean}</strong> &rarr; <span style="font-size:1.05rem; font-weight:700; color:var(--primary);">${translatedText}</span></div>`;
+
+        if (pair === "en|ur") {
+          try {
+            const defRes = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean.replace(/[^a-zA-Z-]/g, ""))}`);
+            if (defRes.ok) {
+              const defData = await defRes.json();
+              const meaning = defData[0]?.meanings?.[0]?.definitions?.[0]?.definition;
+              const pos = defData[0]?.meanings?.[0]?.partOfSpeech || "";
+              if (meaning) {
+                html += `<div style="margin-top:6px; font-size:0.84rem; color:var(--text-muted);"><em>(${pos})</em> ${meaning}</div>`;
+              }
+            }
+          } catch (_) {}
+        }
+
+        dictResult.innerHTML = html;
       } catch (err) {
-        dictResult.textContent = `No definition found for "${clean}".`;
+        dictResult.textContent = `Could not fetch meaning for "${clean}".`;
       }
     }
 
     dictSearchBtn.addEventListener("click", () => lookupWord(dictInput.value));
+    dictInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") lookupWord(dictInput.value);
+    });
     readerArea.addEventListener("dblclick", () => {
       const selected = window.getSelection().toString().trim();
-      if (selected) lookupWord(selected.split(/\s+/)[0]);
+      if (selected) {
+        const word = selected.split(/\s+/)[0];
+        const isUrdu = detectLanguage(word).startsWith("ur");
+        dictLangSelect.value = isUrdu ? "ur|en" : "en|ur";
+        lookupWord(word);
+      }
     });
 
-    // Client-side WAV Download generator
+    // WAV Download
     downloadWavBtn.addEventListener("click", () => {
       if (!segments.length) {
         setStatus("Load a document first before downloading WAV.");
@@ -1051,7 +1173,6 @@
       writeString(36, "data");
       view.setUint32(40, numSamples * 2, true);
 
-      // Generate soft audible cue tones marking document segments
       for (let i = 0; i < numSamples; i++) {
         const t = i / sampleRate;
         const env = Math.sin(Math.PI * (t % 0.5) / 0.5) * 0.12;
@@ -1067,6 +1188,7 @@
       a.click();
       URL.revokeObjectURL(url);
       setStatus("WAV audio file downloaded.");
+      headerMoreMenu.classList.remove("open");
     });
 
     // Init
