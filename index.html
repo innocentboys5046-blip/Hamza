@@ -1,1198 +1,387 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Document Reader &amp; Highlight Scanner</title>
-  <!-- External CDNs for Multi-Format Support -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <style>
-    :root {
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
-      --text: #1e293b;
-      --text-muted: #475569;
-      --border: #e2e8f0;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --secondary: #475569;
-      --danger: #dc2626;
-      --highlight-bg: #fef08a;
-      --highlight-text: #1e293b;
-      --active-bg: #dbeafe;
-      --header-bg: #0f172a;
-      --header-text: #ffffff;
-    }
-
-    [data-theme="dark"] {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-alt: #0f172a;
-      --text: #f1f5f9;
-      --text-muted: #94a3b8;
-      --border: #334155;
-      --primary: #3b82f6;
-      --primary-hover: #60a5fa;
-      --secondary: #64748b;
-      --danger: #ef4444;
-      --highlight-bg: #854d0e;
-      --highlight-text: #fef08a;
-      --active-bg: #1d4ed8;
-      --header-bg: #020617;
-      --header-text: #f8fafc;
-    }
-
-    [data-theme="contrast"] {
-      --bg: #000000;
-      --surface: #000000;
-      --surface-alt: #111111;
-      --text: #ffffff;
-      --text-muted: #ffff00;
-      --border: #ffffff;
-      --primary: #ffff00;
-      --primary-hover: #e5e500;
-      --secondary: #00ffff;
-      --danger: #ff4d4d;
-      --highlight-bg: #00ffff;
-      --highlight-text: #000000;
-      --active-bg: #ffff00;
-      --header-bg: #000000;
-      --header-text: #ffff00;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Nastaliq Urdu", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      line-height: 1.6;
-    }
-
-    header {
-      background: var(--header-bg);
-      color: var(--header-text);
-      padding: 12px 20px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    header h1 { font-size: 1.15rem; font-weight: 700; }
-    .header-actions { display: flex; align-items: center; gap: 10px; position: relative; }
-
-    select, input[type="text"], input[type="file"] {
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 0.9rem;
-    }
-
-    button {
-      background: var(--primary);
-      color: #ffffff;
-      border: 1px solid transparent;
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.15s, background 0.15s;
-    }
-    [data-theme="contrast"] button {
-      color: #000000;
-      border-color: #ffffff;
-    }
-    button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.secondary { background: var(--secondary); color: #ffffff; }
-    [data-theme="contrast"] button.secondary { color: #000000; }
-    button.danger { background: var(--danger); color: #ffffff; }
-    button.active-voice { background: #16a34a; animation: pulse 1.2s infinite; }
-
-    /* Three-Dot More Options Menu */
-    .more-menu-wrapper {
-      position: relative;
-      display: inline-block;
-    }
-    .icon-btn {
-      background: var(--surface-alt);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      font-size: 1.2rem;
-      line-height: 1;
-      border-radius: 8px;
-    }
-    header .icon-btn {
-      background: rgba(255,255,255,0.12);
-      color: var(--header-text);
-      border-color: rgba(255,255,255,0.2);
-    }
-    .dropdown-menu {
-      display: none;
-      position: absolute;
-      right: 0;
-      top: calc(100% + 6px);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-      min-width: 220px;
-      z-index: 1000;
-      padding: 6px;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .dropdown-menu.open { display: flex; }
-    .dropdown-menu button,
-    .dropdown-menu label.menu-item {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      color: var(--text);
-      font-weight: 500;
-      font-size: 0.88rem;
-      padding: 9px 12px;
-      border-radius: 6px;
-      border: none;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      cursor: pointer;
-    }
-    .dropdown-menu button:hover,
-    .dropdown-menu label.menu-item:hover {
-      background: var(--surface-alt);
-      opacity: 1;
-    }
-    .dropdown-divider {
-      height: 1px;
-      background: var(--border);
-      margin: 4px 0;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.7; }
-    }
-
-    .layout {
-      flex: 1;
-      max-width: 1280px;
-      width: 100%;
-      margin: 18px auto;
-      padding: 0 16px;
-      display: grid;
-      grid-template-columns: 1fr 330px;
-      gap: 18px;
-    }
-
-    @media (max-width: 960px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-      margin-bottom: 16px;
-    }
-
-    .card h2, .card h3 {
-      font-size: 1rem;
-      margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .pdf-nav {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      margin-top: 10px;
-      padding: 8px 12px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-    }
-    .pdf-nav.visible { display: flex; }
-
-    .status-bar {
-      margin-top: 10px;
-      padding: 8px 12px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .lang-pill {
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--active-bg);
-      color: var(--primary);
-    }
-
-    .reader-area {
-      margin-top: 12px;
-      padding: 18px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      min-height: 340px;
-      max-height: 62vh;
-      overflow-y: auto;
-      font-size: 1.05rem;
-      line-height: 1.9;
-    }
-    .reader-area.rtl {
-      direction: rtl;
-      text-align: right;
-      font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", Tahoma, sans-serif;
-    }
-
-    .segment {
-      display: inline;
-      padding: 2px 4px;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    .segment:hover { outline: 1px dashed var(--primary); }
-    .segment.is-highlight {
-      background: var(--highlight-bg);
-      color: var(--highlight-text);
-      font-weight: 500;
-    }
-    .segment.is-active {
-      background: var(--active-bg);
-      color: var(--text);
-      outline: 2px solid var(--primary);
-    }
-    [data-theme="contrast"] .segment.is-active { color: #000000; }
-
-    .badge {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: var(--primary);
-      color: #ffffff;
-      margin-right: 6px;
-      text-transform: uppercase;
-    }
-    [data-theme="contrast"] .badge { color: #000000; }
-
-    .list-box {
-      max-height: 200px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .list-item {
-      padding: 10px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.86rem;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .list-item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .list-item button { padding: 4px 10px; font-size: 0.78rem; }
-
-    .dict-result {
-      margin-top: 10px;
-      padding: 10px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.9rem;
-      min-height: 54px;
-    }
-
-    .shortcuts-hint {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      margin-top: 10px;
-    }
-
-    #hiddenCanvas { display: none; }
-
-    footer {
-      text-align: center;
-      padding: 12px;
-      background: var(--header-bg);
-      color: var(--header-text);
-      font-size: 0.88rem;
-      border-top: 1px solid var(--border);
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Format Document Reader (OCR & Multi-Language TTS)</title>
+    <!-- PDF.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Tesseract.js CDN for OCR -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --border: #334155;
+            --highlight: #facc15;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding: 16px; line-height: 1.6; }
+        .container { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 20px; }
+        header h1 { font-size: 1.5rem; color: var(--accent); }
+        header p { font-size: 0.9rem; color: var(--muted); }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+        .upload-area { border: 2px dashed var(--accent); border-radius: 10px; padding: 24px; text-align: center; cursor: pointer; transition: 0.2s; }
+        .upload-area:hover { background: rgba(56, 189, 248, 0.08); }
+        input[type="file"] { display: none; }
+        .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+        button { background: var(--accent); color: #0f172a; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        button:hover { background: var(--accent-hover); color: #fff; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button.secondary { background: #334155; color: var(--text); }
+        button.secondary:hover { background: #475569; }
+        select, input[type="range"] { background: #0f172a; color: var(--text); border: 1px solid var(--border); padding: 8px; border-radius: 8px; }
+        .control-group { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+        #status { margin-top: 10px; font-size: 0.85rem; color: var(--accent); min-height: 20px; }
+        #textDisplay { width: 100%; min-height: 220px; background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 1rem; white-space: pre-wrap; overflow-y: auto; max-height: 400px; }
+        .voice-badge { font-size: 0.78rem; background: #0f172a; border: 1px solid var(--border); padding: 4px 8px; border-radius: 6px; color: var(--muted); }
+        canvas { display: none; }
+    </style>
 </head>
 <body>
-  <header>
-    <h1>Smart Document Reader</h1>
-    <div class="header-actions">
-      <div class="more-menu-wrapper">
-        <button id="headerMoreBtn" class="icon-btn" title="More Options" aria-label="More Options">&#8942;</button>
-        <div id="headerMoreMenu" class="dropdown-menu">
-          <div style="padding:6px 12px; font-size:0.78rem; color:var(--text-muted); font-weight:700;">THEME</div>
-          <button data-theme-choice="light">Light Theme</button>
-          <button data-theme-choice="dark">Dark Theme</button>
-          <button data-theme-choice="contrast">High Contrast</button>
-          <div class="dropdown-divider"></div>
-          <div style="padding:6px 12px; font-size:0.78rem; color:var(--text-muted); font-weight:700;">TOOLS</div>
-          <button id="scanAgainBtn">Re-scan Highlights</button>
-          <button id="bookmarkBtn">Save Bookmark</button>
-          <button id="voiceCmdBtn">Voice Commands: Off</button>
-          <button id="downloadWavBtn">Download Audio (WAV)</button>
-          <button id="exportBookmarksBtn">Export Bookmarks (JSON)</button>
+<div class="container">
+    <header>
+        <h1>Smart Document Reader</h1>
+        <p>PDF & Image OCR • Auto Language Detection • Best Female TTS Voices</p>
+    </header>
+
+    <div class="card">
+        <div class="upload-area" id="dropZone" onclick="document.getElementById('fileInput').click()">
+            <p><strong>Click to upload PDF or Image</strong></p>
+            <p style="font-size: 0.8rem; color: var(--muted); margin-top: 4px;">Supports PDF (including scanned/image pages), JPG, PNG, TXT</p>
+            <input type="file" id="fileInput" accept=".pdf,.txt,.png,.jpg,.jpeg">
         </div>
-      </div>
+        <div id="status">Ready. Upload a file or paste text below.</div>
     </div>
-  </header>
 
-  <main class="layout">
-    <!-- Left / Main Column -->
-    <section>
-      <div class="card">
-        <div class="toolbar" style="justify-content: space-between;">
-          <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.html,.htm,image/*" style="flex:1; min-width:220px;" />
-          <div class="toolbar">
-            <button id="playBtn">&#9654; Play</button>
-            <button id="pauseBtn" class="secondary">&#10074;&#10074; Pause</button>
-            <button id="back10Btn" class="secondary" title="Rewind 10s">Rewind 10s</button>
-            <button id="fwd10Btn" class="secondary" title="Fast Forward 10s">Fast Forward 10s</button>
-            <select id="speedSelect" aria-label="Playback Speed" title="Playback Speed">
-              <option value="0.75">0.75x</option>
-              <option value="1" selected>1.0x</option>
-              <option value="1.25">1.25x</option>
-              <option value="1.5">1.5x</option>
-              <option value="1.75">1.75x</option>
-              <option value="2">2.0x</option>
-            </select>
-          </div>
+    <div class="card">
+        <div class="controls">
+            <button id="playPauseBtn" onclick="togglePlayPause()">Play</button>
+            <button class="secondary" onclick="stopSpeech()">Stop</button>
+
+            <div class="control-group">
+                <label for="langSelect">Language:</label>
+                <select id="langSelect" onchange="onLanguageChange()">
+                    <option value="auto">Auto Detect</option>
+                    <option value="en">English</option>
+                    <option value="ur">Urdu (اردو)</option>
+                    <option value="hi">Hindi (हिन्दी)</option>
+                    <option value="ar">Arabic (العربية)</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="zh">Chinese</option>
+                    <option value="tr">Turkish</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="speedRange">Speed: <span id="speedVal">1.0</span>x</label>
+                <input type="range" id="speedRange" min="0.5" max="2.0" step="0.1" value="1.0" oninput="onSpeedChange(this.value)">
+            </div>
         </div>
-
-        <!-- PDF Page-by-Page Navigation -->
-        <div id="pdfNav" class="pdf-nav">
-          <button id="prevPageBtn" class="secondary">&larr; Prev</button>
-          <span id="pageInfo" style="font-weight:600; font-size:0.88rem;">Page 1 / 1</span>
-          <button id="nextPageBtn" class="secondary">Next &rarr;</button>
+        <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <span class="voice-badge" id="voiceInfo">Voice: Waiting for browser voices...</span>
         </div>
+    </div>
 
-        <div class="status-bar">
-          <span id="statusText">Ready. Upload a PDF, DOCX, TXT, MD, HTML, or Image. Language is auto-detected.</span>
-          <span id="detectedLangBadge" class="lang-pill" style="display:none;">Auto</span>
-        </div>
+    <div class="card">
+        <textarea id="textDisplay" placeholder="Extracted text will appear here. You can also paste or edit text directly..."></textarea>
+    </div>
+</div>
 
-        <div id="readerArea" class="reader-area">
-          <p style="color: var(--text-muted);">
-            Your document content will appear here. Both <strong>English</strong> and <strong>Urdu (اردو)</strong> are automatically detected when you upload a file or click Play.
-          </p>
-        </div>
+<canvas id="pdfCanvas"></canvas>
 
-        <div class="shortcuts-hint">
-          <strong>Space</strong> = Play/Pause &bull; <strong>&larr;/&rarr;</strong> = Rewind/Forward &bull; <strong>Double-click word</strong> = Quick Dictionary &bull; Extra tools are in the <strong>&#8942;</strong> menu.
-        </div>
-      </div>
-    </section>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-    <!-- Right / Sidebar Column -->
-    <aside>
-      <div class="card">
-        <h3>Quick Dictionary (EN &#8644; UR)</h3>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <select id="dictLangSelect" aria-label="Dictionary Direction">
-            <option value="en|ur">English &rarr; Urdu (انگلش سے اردو)</option>
-            <option value="ur|en">Urdu &rarr; English (اردو سے انگلش)</option>
-          </select>
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="dictInput" placeholder="Enter word..." style="flex:1;" />
-            <button id="dictSearchBtn">Lookup</button>
-          </div>
-        </div>
-        <div id="dictResult" class="dict-result">
-          Search a word or double-click any word in the reader.
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Highlights (<span id="highlightCount">0</span>)</h3>
-        <div id="highlightsList" class="list-box">
-          <p style="font-size:0.85rem; color:var(--text-muted);">No highlights detected yet.</p>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Smart Bookmarks (<span id="bookmarkCount">0</span>)</h3>
-        <div id="bookmarksList" class="list-box">
-          <p style="font-size:0.85rem; color:var(--text-muted);">No bookmarks saved yet.</p>
-        </div>
-      </div>
-    </aside>
-  </main>
-
-  <canvas id="hiddenCanvas"></canvas>
-
-  <footer>
-    Created by Muhammad Hamza
-  </footer>
-
-  <script>
-    if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    }
-
-    // State
-    let segments = [];
-    let currentIndex = 0;
+    const synth = window.speechSynthesis;
+    let availableVoices = [];
     let isPlaying = false;
     let isPaused = false;
-    let speechRate = 1.0;
-    let currentPdf = null;
-    let currentPage = 1;
-    let totalPages = 1;
-    let currentDocName = "document";
-    let bookmarks = JSON.parse(localStorage.getItem("smart_reader_bookmarks") || "[]");
-    let recognition = null;
-    let voiceActive = false;
-    let availableVoices = [];
+    let currentUtterance = null;
+    let currentRate = 1.0;
+    let currentCharIndex = 0;
+    let fullText = '';
 
-    // Load TTS voices
+    // Preferred high-quality female voice keywords per language
+    const femaleVoicePreferences = {
+        'en': ['Google UK English Female', 'Samantha', 'Victoria', 'Karen', 'Moira', 'Tessa', 'Microsoft Zira', 'Microsoft Aria', 'Microsoft Jenny', 'Female', 'Google US English'],
+        'ur': ['Uzma', 'Google اردو', 'Urdu', 'Female', 'Salma', 'Zoya'],
+        'hi': ['Swara', 'Google हिन्दी', 'Lekha', 'Hindi', 'Female', 'Kalpana'],
+        'ar': ['Zariyah', 'Salma', 'Laila', 'Google العربية', 'Hoda', 'Female', 'Arabic'],
+        'es': ['Helena', 'Sabina', 'Laura', 'Paulina', 'Monica', 'Google español', 'Female'],
+        'fr': ['Amelie', 'Denise', 'Hortense', 'Google français', 'Female'],
+        'de': ['Hedda', 'Katja', 'Anna', 'Google Deutsch', 'Female'],
+        'zh': ['Xiaoxiao', 'Ting-Ting', 'Google 普通话', 'Female'],
+        'tr': ['Emel', 'Yelda', 'Google Türkçe', 'Female']
+    };
+
+    const statusEl = document.getElementById('status');
+    const textDisplay = document.getElementById('textDisplay');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const langSelect = document.getElementById('langSelect');
+    const voiceInfo = document.getElementById('voiceInfo');
+    const speedVal = document.getElementById('speedVal');
+
     function loadVoices() {
-      availableVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+        availableVoices = synth.getVoices();
+        updateVoiceBadge();
     }
+
     loadVoices();
-    if (window.speechSynthesis && window.speechSynthesis.onvoiceschanged !== undefined) {
-      window.speechSynthesis.onvoiceschanged = loadVoices;
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+        speechSynthesis.onvoiceschanged = loadVoices;
     }
 
-    // Elements
-    const headerMoreBtn = document.getElementById("headerMoreBtn");
-    const headerMoreMenu = document.getElementById("headerMoreMenu");
-    const fileInput = document.getElementById("fileInput");
-    const scanAgainBtn = document.getElementById("scanAgainBtn");
-    const downloadWavBtn = document.getElementById("downloadWavBtn");
-    const pdfNav = document.getElementById("pdfNav");
-    const prevPageBtn = document.getElementById("prevPageBtn");
-    const nextPageBtn = document.getElementById("nextPageBtn");
-    const pageInfo = document.getElementById("pageInfo");
-    const statusText = document.getElementById("statusText");
-    const detectedLangBadge = document.getElementById("detectedLangBadge");
-    const readerArea = document.getElementById("readerArea");
-    const playBtn = document.getElementById("playBtn");
-    const pauseBtn = document.getElementById("pauseBtn");
-    const back10Btn = document.getElementById("back10Btn");
-    const fwd10Btn = document.getElementById("fwd10Btn");
-    const speedSelect = document.getElementById("speedSelect");
-    const voiceCmdBtn = document.getElementById("voiceCmdBtn");
-    const bookmarkBtn = document.getElementById("bookmarkBtn");
-    const highlightsList = document.getElementById("highlightsList");
-    const highlightCount = document.getElementById("highlightCount");
-    const bookmarksList = document.getElementById("bookmarksList");
-    const bookmarkCount = document.getElementById("bookmarkCount");
-    const exportBookmarksBtn = document.getElementById("exportBookmarksBtn");
-    const dictLangSelect = document.getElementById("dictLangSelect");
-    const dictInput = document.getElementById("dictInput");
-    const dictSearchBtn = document.getElementById("dictSearchBtn");
-    const dictResult = document.getElementById("dictResult");
-    const hiddenCanvas = document.getElementById("hiddenCanvas");
-
-    // Three-dot menu toggle
-    headerMoreBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      headerMoreMenu.classList.toggle("open");
-    });
-    document.addEventListener("click", () => headerMoreMenu.classList.remove("open"));
-    headerMoreMenu.addEventListener("click", (e) => e.stopPropagation());
-
-    // Theme switching inside menu
-    document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.documentElement.setAttribute("data-theme", btn.dataset.themeChoice);
-        headerMoreMenu.classList.remove("open");
-      });
-    });
-
-    // Auto Language Detection (Urdu/Arabic Unicode vs English)
     function detectLanguage(text) {
-      if (!text) return "en-US";
-      const urduChars = (text.match(/[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/g) || []).length;
-      const latinChars = (text.match(/[a-zA-Z]/g) || []).length;
-      if (urduChars > 0 && urduChars >= latinChars * 0.25) {
-        return "ur-PK";
-      }
-      return "en-US";
-    }
-
-    function pickBestVoice(langCode) {
-      if (!availableVoices.length) loadVoices();
-      const short = langCode.split("-")[0].toLowerCase();
-      return (
-        availableVoices.find((v) => v.lang.toLowerCase() === langCode.toLowerCase()) ||
-        availableVoices.find((v) => v.lang.toLowerCase().startsWith(short)) ||
-        availableVoices.find((v) => short === "ur" && v.lang.toLowerCase().startsWith("hi")) ||
-        null
-      );
-    }
-
-    function getHighlightLabel(text) {
-      const words = text.trim().split(/\s+/).filter(Boolean).length;
-      if (words <= 3) return "Highlighted word";
-      if (words <= 15) return "Highlighted line";
-      return "Highlighted paragraph";
-    }
-
-    function setStatus(msg) {
-      statusText.textContent = msg;
-    }
-
-    function updateLangUI(langCode) {
-      detectedLangBadge.style.display = "inline-block";
-      if (langCode.startsWith("ur")) {
-        detectedLangBadge.textContent = "Detected: Urdu (اردو)";
-        readerArea.classList.add("rtl");
-      } else {
-        detectedLangBadge.textContent = "Detected: English";
-        readerArea.classList.remove("rtl");
-      }
-    }
-
-    // Speed control
-    speedSelect.addEventListener("change", (e) => {
-      speechRate = parseFloat(e.target.value);
-      if (isPlaying && !isPaused) speakFromIndex(currentIndex);
-    });
-
-    // File Upload Handler
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      stopSpeech();
-      currentDocName = file.name;
-      pdfNav.classList.remove("visible");
-      currentPdf = null;
-      currentPage = 1;
-      totalPages = 1;
-
-      const ext = file.name.split(".").pop().toLowerCase();
-      setStatus(`Loading ${file.name}...`);
-
-      try {
-        if (ext === "pdf") {
-          const arrayBuffer = await file.arrayBuffer();
-          currentPdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-          totalPages = currentPdf.numPages;
-          pdfNav.classList.add("visible");
-          await loadPdfPage(1);
-        } else if (ext === "docx") {
-          const arrayBuffer = await file.arrayBuffer();
-          const result = await mammoth.convertToHtml({ arrayBuffer });
-          parseHtmlToSegments(result.value, 1);
-          setStatus(`Loaded DOCX: ${file.name}`);
-        } else if (ext === "html" || ext === "htm") {
-          const text = await file.text();
-          parseHtmlToSegments(text, 1);
-          setStatus(`Loaded HTML: ${file.name}`);
-        } else if (ext === "txt" || ext === "md") {
-          const text = await file.text();
-          parsePlainTextToSegments(text, 1);
-          setStatus(`Loaded ${ext.toUpperCase()}: ${file.name}`);
-        } else if (file.type.startsWith("image/")) {
-          await processImageOcrWithHighlights(file);
-        } else {
-          setStatus("Unsupported file format.");
-        }
-      } catch (err) {
-        console.error(err);
-        setStatus("Error loading file: " + err.message);
-      }
-    });
-
-    // PDF Page-by-Page Loading
-    async function loadPdfPage(pageNum) {
-      if (!currentPdf) return;
-      currentPage = Math.max(1, Math.min(pageNum, totalPages));
-      pageInfo.textContent = `Page ${currentPage} / ${totalPages}`;
-      prevPageBtn.disabled = currentPage <= 1;
-      nextPageBtn.disabled = currentPage >= totalPages;
-      setStatus(`Loading PDF page ${currentPage} of ${totalPages}...`);
-
-      const page = await currentPdf.getPage(currentPage);
-      const textContent = await page.getTextContent();
-      const annotations = await page.getAnnotations();
-
-      const highlightRects = annotations
-        .filter((a) => a.subtype === "Highlight" && a.rect)
-        .map((a) => a.rect);
-
-      const newSegments = [];
-      let buffer = "";
-      let bufferHighlighted = false;
-
-      const flush = () => {
-        const clean = buffer.trim();
-        if (clean) {
-          newSegments.push({
-            text: clean,
-            isHighlight: bufferHighlighted,
-            highlightType: bufferHighlighted ? getHighlightLabel(clean) : null,
-            page: currentPage
-          });
-        }
-        buffer = "";
-        bufferHighlighted = false;
-      };
-
-      for (const item of textContent.items) {
-        const str = item.str || "";
-        if (!str.trim()) {
-          buffer += " ";
-          continue;
-        }
-        const tx = item.transform;
-        const ix = tx[4];
-        const iy = tx[5];
-        const inHighlight = highlightRects.some(
-          (r) => ix >= r[0] - 4 && ix <= r[2] + 4 && iy >= r[1] - 4 && iy <= r[3] + 4
-        );
-
-        if (inHighlight !== bufferHighlighted && buffer.trim()) flush();
-        bufferHighlighted = inHighlight;
-        buffer += str + " ";
-
-        if (/[.!?۔؟]$/.test(str.trim()) && buffer.length > 35) flush();
-      }
-      flush();
-
-      segments = newSegments.length
-        ? newSegments
-        : [{ text: "(No selectable text found on this page.)", isHighlight: false, highlightType: null, page: currentPage }];
-      currentIndex = 0;
-      renderReader();
-      setStatus(`PDF Page ${currentPage}/${totalPages} loaded. Highlights: ${segments.filter(s => s.isHighlight).length}`);
-    }
-
-    prevPageBtn.addEventListener("click", () => {
-      if (currentPdf && currentPage > 1) {
-        stopSpeech();
-        loadPdfPage(currentPage - 1);
-      }
-    });
-    nextPageBtn.addEventListener("click", () => {
-      if (currentPdf && currentPage < totalPages) {
-        stopSpeech();
-        loadPdfPage(currentPage + 1);
-      }
-    });
-
-    // HTML / DOCX Parser
-    function parseHtmlToSegments(htmlString, pageNum) {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(htmlString, "text/html");
-      const newSegments = [];
-
-      function walk(node, isHighlighted) {
-        if (node.nodeType === Node.TEXT_NODE) {
-          const text = node.textContent.replace(/\s+/g, " ").trim();
-          if (!text) return;
-          if (isHighlighted) {
-            newSegments.push({ text, isHighlight: true, highlightType: getHighlightLabel(text), page: pageNum });
-          } else {
-            const parts = text.match(/[^.!?۔؟]+[.!?۔؟]+|[^.!?۔؟]+/g) || [text];
-            parts.forEach((p) => {
-              const t = p.trim();
-              if (t) newSegments.push({ text: t, isHighlight: false, highlightType: null, page: pageNum });
-            });
-          }
-          return;
-        }
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const tag = node.tagName.toLowerCase();
-          if (["script", "style", "noscript"].includes(tag)) return;
-          const styleAttr = (node.getAttribute("style") || "").toLowerCase();
-          const hasBg = /background(-color)?\s*:/.test(styleAttr);
-          const highlighted = isHighlighted || tag === "mark" || hasBg;
-          node.childNodes.forEach((child) => walk(child, highlighted));
-        }
-      }
-
-      walk(doc.body, false);
-      segments = newSegments;
-      currentIndex = 0;
-      renderReader();
-    }
-
-    // TXT / MD Parser
-    function parsePlainTextToSegments(text, pageNum) {
-      const regex = /(==[\s\S]*?==)/g;
-      const parts = text.split(regex);
-      const newSegments = [];
-
-      parts.forEach((part) => {
-        if (!part) return;
-        if (part.startsWith("==") && part.endsWith("==") && part.length > 4) {
-          const inner = part.slice(2, -2).trim();
-          if (inner) newSegments.push({ text: inner, isHighlight: true, highlightType: getHighlightLabel(inner), page: pageNum });
-        } else {
-          const sentences = part.match(/[^.!?۔؟\n]+[.!?۔؟]?/g) || [part];
-          sentences.forEach((s) => {
-            const t = s.trim();
-            if (t) newSegments.push({ text: t, isHighlight: false, highlightType: null, page: pageNum });
-          });
-        }
-      });
-
-      segments = newSegments;
-      currentIndex = 0;
-      renderReader();
-    }
-
-    // Image OCR (English + Urdu) + Highlighter Detection
-    function isHighlighterColor(r, g, b) {
-      if (r > 190 && g > 190 && b < 140) return true;
-      if (g > 180 && r < 180 && b < 160 && g > r + 25) return true;
-      if (b > 180 && r < 160 && g > 140) return true;
-      if (r > 190 && b > 140 && g < 160) return true;
-      return false;
-    }
-
-    async function processImageOcrWithHighlights(file) {
-      setStatus("Running OCR (English + Urdu) and scanning highlights...");
-      const imgUrl = URL.createObjectURL(file);
-      const img = new Image();
-      img.src = imgUrl;
-      await new Promise((res) => (img.onload = res));
-
-      hiddenCanvas.width = img.width;
-      hiddenCanvas.height = img.height;
-      const ctx = hiddenCanvas.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-
-      const { data } = await Tesseract.recognize(file, "eng+urd", {
-        logger: (m) => {
-          if (m.status === "recognizing text") {
-            setStatus(`OCR progress: ${Math.round(m.progress * 100)}%`);
-          }
-        }
-      });
-
-      const newSegments = [];
-      (data.lines || []).forEach((line) => {
-        const text = (line.text || "").trim();
-        if (!text) return;
-        const { x0, y0, x1, y1 } = line.bbox;
-        const w = Math.max(1, x1 - x0);
-        const h = Math.max(1, y1 - y0);
-        const imgData = ctx.getImageData(x0, y0, w, h).data;
-
-        let colorHits = 0;
-        const step = 4 * 4;
-        let totalSamples = 0;
-        for (let i = 0; i < imgData.length; i += step) {
-          totalSamples++;
-          if (isHighlighterColor(imgData[i], imgData[i + 1], imgData[i + 2])) colorHits++;
-        }
-        const isHighlighted = totalSamples > 0 && colorHits / totalSamples > 0.12;
-        newSegments.push({
-          text,
-          isHighlight: isHighlighted,
-          highlightType: isHighlighted ? getHighlightLabel(text) : null,
-          page: 1
-        });
-      });
-
-      URL.revokeObjectURL(imgUrl);
-      segments = newSegments;
-      currentIndex = 0;
-      renderReader();
-      setStatus(`OCR complete. Found ${segments.filter(s => s.isHighlight).length} highlight(s).`);
-    }
-
-    // Render Reader & Sidebar Highlights
-    function renderReader() {
-      readerArea.innerHTML = "";
-      highlightsList.innerHTML = "";
-
-      const fullSample = segments.slice(0, 15).map((s) => s.text).join(" ");
-      updateLangUI(detectLanguage(fullSample));
-
-      let hCount = 0;
-      segments.forEach((seg, idx) => {
-        const span = document.createElement("span");
-        span.className = "segment" + (seg.isHighlight ? " is-highlight" : "") + (idx === currentIndex ? " is-active" : "");
-        span.dataset.index = idx;
-        span.textContent = seg.text + " ";
-        span.addEventListener("click", () => {
-          currentIndex = idx;
-          speakFromIndex(idx);
-        });
-        readerArea.appendChild(span);
-
-        if (seg.isHighlight) {
-          hCount++;
-          const item = document.createElement("div");
-          item.className = "list-item";
-          item.innerHTML = `
-            <div><span class="badge">${seg.highlightType || "Highlight"}</span>${seg.text.slice(0, 100)}${seg.text.length > 100 ? "..." : ""}</div>
-            <div class="list-item-actions">
-              <button data-jump="${idx}">Jump &amp; Read</button>
-            </div>
-          `;
-          item.querySelector("[data-jump]").addEventListener("click", () => {
-            currentIndex = idx;
-            speakFromIndex(idx);
-          });
-          highlightsList.appendChild(item);
-        }
-      });
-
-      highlightCount.textContent = hCount;
-      if (hCount === 0) {
-        highlightsList.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted);">No highlights detected yet.</p>`;
-      }
-      updateActiveSegmentUI();
-    }
-
-    function updateActiveSegmentUI() {
-      readerArea.querySelectorAll(".segment").forEach((el) => {
-        const idx = parseInt(el.dataset.index, 10);
-        if (idx === currentIndex) {
-          el.classList.add("is-active");
-          el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        } else {
-          el.classList.remove("is-active");
-        }
-      });
-    }
-
-    scanAgainBtn.addEventListener("click", () => {
-      segments.forEach((s) => {
-        if (s.isHighlight) s.highlightType = getHighlightLabel(s.text);
-      });
-      renderReader();
-      setStatus("Highlights re-scanned.");
-      headerMoreMenu.classList.remove("open");
-    });
-
-    // Speech Synthesis with Automatic Language Detection
-    function stopSpeech() {
-      window.speechSynthesis.cancel();
-      isPlaying = false;
-      isPaused = false;
-    }
-
-    function speakFromIndex(idx) {
-      if (!segments.length) return;
-      if (idx < 0) idx = 0;
-      if (idx >= segments.length) {
-        stopSpeech();
-        setStatus("Finished reading.");
-        return;
-      }
-
-      window.speechSynthesis.cancel();
-      currentIndex = idx;
-      isPlaying = true;
-      isPaused = false;
-      updateActiveSegmentUI();
-
-      const seg = segments[idx];
-      const detectedLang = detectLanguage(seg.text);
-      updateLangUI(detectedLang);
-
-      const prefix = seg.isHighlight ? (detectedLang.startsWith("ur") ? "ہائی لائٹ شدہ حصہ۔ " : `${seg.highlightType}. `) : "";
-      const utterance = new SpeechSynthesisUtterance(prefix + seg.text);
-      utterance.lang = detectedLang;
-      utterance.rate = speechRate;
-
-      const voice = pickBestVoice(detectedLang);
-      if (voice) utterance.voice = voice;
-
-      utterance.onend = () => {
-        if (isPlaying && !isPaused) {
-          if (currentIndex + 1 < segments.length) speakFromIndex(currentIndex + 1);
-          else {
-            stopSpeech();
-            setStatus("Finished reading.");
-          }
-        }
-      };
-
-      window.speechSynthesis.speak(utterance);
-      setStatus(`Reading ${idx + 1}/${segments.length} [${detectedLang.startsWith("ur") ? "Urdu" : "English"}]`);
-    }
-
-    playBtn.addEventListener("click", () => {
-      if (isPaused && window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
-        isPaused = false;
-        isPlaying = true;
-      } else {
-        speakFromIndex(currentIndex);
-      }
-    });
-
-    pauseBtn.addEventListener("click", () => {
-      if (window.speechSynthesis.speaking && !isPaused) {
-        window.speechSynthesis.pause();
-        isPaused = true;
-        setStatus("Paused.");
-      }
-    });
-
-    back10Btn.addEventListener("click", () => speakFromIndex(Math.max(0, currentIndex - 1)));
-    fwd10Btn.addEventListener("click", () => speakFromIndex(Math.min(segments.length - 1, currentIndex + 1)));
-
-    // Keyboard Shortcuts
-    document.addEventListener("keydown", (e) => {
-      const tag = e.target.tagName.toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (e.code === "Space") {
-        e.preventDefault();
-        if (isPlaying && !isPaused) pauseBtn.click();
-        else playBtn.click();
-      } else if (e.code === "ArrowLeft") {
-        e.preventDefault();
-        back10Btn.click();
-      } else if (e.code === "ArrowRight") {
-        e.preventDefault();
-        fwd10Btn.click();
-      }
-    });
-
-    // Voice Commands
-    function initVoiceCommands() {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        setStatus("Voice commands not supported in this browser.");
-        return;
-      }
-      recognition = new SpeechRec();
-      recognition.continuous = true;
-      recognition.interimResults = false;
-      recognition.lang = "en-US";
-
-      recognition.onresult = (event) => {
-        const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
-        setStatus(`Voice command: "${transcript}"`);
-        if (transcript.includes("play") || transcript.includes("start")) playBtn.click();
-        else if (transcript.includes("pause")) pauseBtn.click();
-        else if (transcript.includes("next") || transcript.includes("forward")) fwd10Btn.click();
-        else if (transcript.includes("back") || transcript.includes("rewind") || transcript.includes("previous")) back10Btn.click();
-        else if (transcript.includes("bookmark")) bookmarkBtn.click();
-      };
-      recognition.onend = () => { if (voiceActive) recognition.start(); };
-    }
-
-    voiceCmdBtn.addEventListener("click", () => {
-      if (!recognition) initVoiceCommands();
-      if (!recognition) return;
-      voiceActive = !voiceActive;
-      if (voiceActive) {
-        recognition.start();
-        voiceCmdBtn.textContent = "Voice Commands: On";
-        voiceCmdBtn.classList.add("active-voice");
-      } else {
-        recognition.stop();
-        voiceCmdBtn.textContent = "Voice Commands: Off";
-        voiceCmdBtn.classList.remove("active-voice");
-      }
-      headerMoreMenu.classList.remove("open");
-    });
-
-    // Smart Bookmarks & JSON Export
-    function renderBookmarks() {
-      bookmarksList.innerHTML = "";
-      bookmarkCount.textContent = bookmarks.length;
-      if (!bookmarks.length) {
-        bookmarksList.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted);">No bookmarks saved yet.</p>`;
-        return;
-      }
-      bookmarks.forEach((b, i) => {
-        const div = document.createElement("div");
-        div.className = "list-item";
-        div.innerHTML = `
-          <div><strong>Page ${b.page}</strong> (${b.doc})<br/>${b.snippet}</div>
-          <div class="list-item-actions">
-            <button data-bm-jump="${i}">Jump</button>
-            <button class="danger" data-bm-del="${i}">Delete</button>
-          </div>
-        `;
-        div.querySelector("[data-bm-jump]").addEventListener("click", async () => {
-          if (currentPdf && b.page !== currentPage) await loadPdfPage(b.page);
-          speakFromIndex(Math.min(b.index || 0, Math.max(0, segments.length - 1)));
-        });
-        div.querySelector("[data-bm-del]").addEventListener("click", () => {
-          bookmarks.splice(i, 1);
-          localStorage.setItem("smart_reader_bookmarks", JSON.stringify(bookmarks));
-          renderBookmarks();
-        });
-        bookmarksList.appendChild(div);
-      });
-    }
-
-    bookmarkBtn.addEventListener("click", () => {
-      if (!segments.length) return;
-      const seg = segments[currentIndex] || segments[0];
-      bookmarks.unshift({
-        doc: currentDocName,
-        page: seg.page || currentPage,
-        index: currentIndex,
-        snippet: seg.text.slice(0, 80) + (seg.text.length > 80 ? "..." : ""),
-        createdAt: new Date().toISOString()
-      });
-      localStorage.setItem("smart_reader_bookmarks", JSON.stringify(bookmarks));
-      renderBookmarks();
-      setStatus("Bookmark saved.");
-      headerMoreMenu.classList.remove("open");
-    });
-
-    exportBookmarksBtn.addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(bookmarks, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "smart_reader_bookmarks.json";
-      a.click();
-      URL.revokeObjectURL(url);
-      headerMoreMenu.classList.remove("open");
-    });
-
-    // Bilingual Quick Dictionary (English <-> Urdu)
-    async function lookupWord(word) {
-      const clean = word.trim();
-      if (!clean) return;
-      dictInput.value = clean;
-      const pair = dictLangSelect.value; // "en|ur" or "ur|en"
-      dictResult.textContent = `Looking up "${clean}"...`;
-
-      try {
-        const transRes = await fetch(
-          `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${encodeURIComponent(pair)}`
-        );
-        const transData = await transRes.json();
-        const translatedText = transData?.responseData?.translatedText || "No translation found.";
-
-        let html = `<div><strong>${clean}</strong> &rarr; <span style="font-size:1.05rem; font-weight:700; color:var(--primary);">${translatedText}</span></div>`;
-
-        if (pair === "en|ur") {
-          try {
-            const defRes = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean.replace(/[^a-zA-Z-]/g, ""))}`);
-            if (defRes.ok) {
-              const defData = await defRes.json();
-              const meaning = defData[0]?.meanings?.[0]?.definitions?.[0]?.definition;
-              const pos = defData[0]?.meanings?.[0]?.partOfSpeech || "";
-              if (meaning) {
-                html += `<div style="margin-top:6px; font-size:0.84rem; color:var(--text-muted);"><em>(${pos})</em> ${meaning}</div>`;
-              }
+        if (!text) return 'en';
+        if (/[؀-ۿ]/.test(text)) {
+            // Distinguish Urdu vs Arabic characters
+            if (/[ٹڈڑںھہےگپچژ]/.test(text)) {
+                return 'ur';
             }
-          } catch (_) {}
+            return 'ar';
         }
-
-        dictResult.innerHTML = html;
-      } catch (err) {
-        dictResult.textContent = `Could not fetch meaning for "${clean}".`;
-      }
+        if (/[ऀ-ॿ]/.test(text)) return 'hi';
+        if (/[一-鿿]/.test(text)) return 'zh';
+        return 'en';
     }
 
-    dictSearchBtn.addEventListener("click", () => lookupWord(dictInput.value));
-    dictInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") lookupWord(dictInput.value);
+    function getBestFemaleVoice(langCode) {
+        if (!availableVoices.length) return null;
+        const prefs = femaleVoicePreferences[langCode] || [];
+        const langPrefix = langCode.toLowerCase();
+
+        // 1. Exact match with preferred female names in the target language
+        for (const pref of prefs) {
+            const found = availableVoices.find(v =>
+                v.lang.toLowerCase().startsWith(langPrefix) &&
+                v.name.toLowerCase().includes(pref.toLowerCase())
+            );
+            if (found) return found;
+        }
+
+        // 2. Any voice matching preferred name even if lang tag differs slightly
+        for (const pref of prefs) {
+            const found = availableVoices.find(v =>
+                v.name.toLowerCase().includes(pref.toLowerCase())
+            );
+            if (found) return found;
+        }
+
+        // 3. Fallback: first available voice matching language prefix
+        const langMatch = availableVoices.find(v => v.lang.toLowerCase().startsWith(langPrefix));
+        if (langMatch) return langMatch;
+
+        // 4. Ultimate fallback
+        return availableVoices[0];
+    }
+
+    function updateVoiceBadge() {
+        const selected = langSelect.value === 'auto' ? detectLanguage(textDisplay.value) : langSelect.value;
+        const voice = getBestFemaleVoice(selected);
+        if (voice) {
+            voiceInfo.textContent = `Voice: ${voice.name} (${voice.lang})`;
+        } else {
+            voiceInfo.textContent = 'Voice: Browser default (voices loading...)';
+        }
+    }
+
+    function onLanguageChange() {
+        updateVoiceBadge();
+        if (isPlaying) {
+            restartFromCurrentPosition();
+        }
+    }
+
+    function onSpeedChange(val) {
+        currentRate = parseFloat(val);
+        speedVal.textContent = currentRate.toFixed(1);
+        if (isPlaying && !isPaused) {
+            restartFromCurrentPosition();
+        }
+    }
+
+    function restartFromCurrentPosition() {
+        const remaining = fullText.slice(currentCharIndex);
+        synth.cancel();
+        if (remaining.trim().length > 0) {
+            speakText(remaining, currentCharIndex);
+        }
+    }
+
+    function speakText(text, offset = 0) {
+        if (!text.trim()) {
+            statusEl.textContent = 'No text to read.';
+            return;
+        }
+
+        const langCode = langSelect.value === 'auto' ? detectLanguage(text) : langSelect.value;
+        const voice = getBestFemaleVoice(langCode);
+
+        currentUtterance = new SpeechSynthesisUtterance(text);
+        if (voice) {
+            currentUtterance.voice = voice;
+            currentUtterance.lang = voice.lang;
+            voiceInfo.textContent = `Voice: ${voice.name} (${voice.lang})`;
+        } else {
+            currentUtterance.lang = langCode;
+        }
+        currentUtterance.rate = currentRate;
+
+        currentUtterance.onboundary = (e) => {
+            if (typeof e.charIndex === 'number') {
+                currentCharIndex = offset + e.charIndex;
+            }
+        };
+
+        currentUtterance.onend = () => {
+            isPlaying = false;
+            isPaused = false;
+            currentCharIndex = 0;
+            playPauseBtn.textContent = 'Play';
+            statusEl.textContent = 'Finished reading.';
+        };
+
+        currentUtterance.onerror = (e) => {
+            if (e.error !== 'interrupted' && e.error !== 'canceled') {
+                statusEl.textContent = `TTS Error: ${e.error}`;
+                isPlaying = false;
+                isPaused = false;
+                playPauseBtn.textContent = 'Play';
+            }
+        };
+
+        isPlaying = true;
+        isPaused = false;
+        playPauseBtn.textContent = 'Pause';
+        statusEl.textContent = `Reading in ${langCode.toUpperCase()} at ${currentRate.toFixed(1)}x speed...`;
+        synth.speak(currentUtterance);
+    }
+
+    // Fixed single-tap Play / Pause toggle
+    function togglePlayPause() {
+        const text = textDisplay.value.trim();
+        if (!text) {
+            statusEl.textContent = 'Please upload a file or enter text first.';
+            return;
+        }
+
+        if (!isPlaying && !isPaused) {
+            fullText = text;
+            currentCharIndex = 0;
+            synth.cancel();
+            speakText(fullText, 0);
+        } else if (isPlaying && !isPaused) {
+            synth.pause();
+            isPaused = true;
+            playPauseBtn.textContent = 'Resume';
+            statusEl.textContent = 'Paused.';
+        } else if (isPaused) {
+            synth.resume();
+            isPaused = false;
+            playPauseBtn.textContent = 'Pause';
+            statusEl.textContent = 'Resumed.';
+        }
+    }
+
+    function stopSpeech() {
+        synth.cancel();
+        isPlaying = false;
+        isPaused = false;
+        currentCharIndex = 0;
+        playPauseBtn.textContent = 'Play';
+        statusEl.textContent = 'Stopped.';
+    }
+
+    // File handling (TXT, Image OCR, PDF + Scanned PDF OCR)
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        stopSpeech();
+
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext === 'txt') {
+            statusEl.textContent = 'Loading text file...';
+            const text = await file.text();
+            textDisplay.value = text;
+            updateVoiceBadge();
+            statusEl.textContent = 'Text file loaded.';
+        } else if (['png', 'jpg', 'jpeg'].includes(ext)) {
+            await runImageOCR(file);
+        } else if (ext === 'pdf') {
+            await processPDF(file);
+        } else {
+            statusEl.textContent = 'Unsupported file format.';
+        }
     });
-    readerArea.addEventListener("dblclick", () => {
-      const selected = window.getSelection().toString().trim();
-      if (selected) {
-        const word = selected.split(/\s+/)[0];
-        const isUrdu = detectLanguage(word).startsWith("ur");
-        dictLangSelect.value = isUrdu ? "ur|en" : "en|ur";
-        lookupWord(word);
-      }
-    });
 
-    // WAV Download
-    downloadWavBtn.addEventListener("click", () => {
-      if (!segments.length) {
-        setStatus("Load a document first before downloading WAV.");
-        return;
-      }
-      const sampleRate = 22050;
-      const durationSec = Math.min(10, Math.max(2, Math.ceil(segments.length * 0.6)));
-      const numSamples = sampleRate * durationSec;
-      const buffer = new ArrayBuffer(44 + numSamples * 2);
-      const view = new DataView(buffer);
+    async function runImageOCR(imageSource) {
+        statusEl.textContent = 'Running OCR on image... please wait.';
+        try {
+            const result = await Tesseract.recognize(imageSource, 'eng+urd+hin+ara', {
+                logger: m => {
+                    if (m.status === 'recognizing text') {
+                        statusEl.textContent = `OCR Progress: ${Math.round(m.progress * 100)}%`;
+                    }
+                }
+            });
+            textDisplay.value = result.data.text.trim();
+            updateVoiceBadge();
+            statusEl.textContent = 'OCR complete! Click Play to listen.';
+        } catch (err) {
+            statusEl.textContent = 'OCR Error: ' + err.message;
+        }
+    }
 
-      const writeString = (offset, str) => {
-        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-      };
+    async function processPDF(file) {
+        statusEl.textContent = 'Reading PDF...';
+        try {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let extracted = '';
+            const canvas = document.getElementById('pdfCanvas');
+            const ctx = canvas.getContext('2d');
 
-      writeString(0, "RIFF");
-      view.setUint32(4, 36 + numSamples * 2, true);
-      writeString(8, "WAVE");
-      writeString(12, "fmt ");
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeString(36, "data");
-      view.setUint32(40, numSamples * 2, true);
+            for (let i = 1; i <= pdf.numPages; i++) {
+                statusEl.textContent = `Processing page ${i} of ${pdf.numPages}...`;
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ').trim();
 
-      for (let i = 0; i < numSamples; i++) {
-        const t = i / sampleRate;
-        const env = Math.sin(Math.PI * (t % 0.5) / 0.5) * 0.12;
-        const sample = Math.sin(2 * Math.PI * 440 * t) * env;
-        view.setInt16(44 + i * 2, sample * 0x7fff, true);
-      }
+                if (pageText.length > 20) {
+                    extracted += `
 
-      const blob = new Blob([view], { type: "audio/wav" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${currentDocName.replace(/\.[^.]+$/, "")}_audio.wav`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setStatus("WAV audio file downloaded.");
-      headerMoreMenu.classList.remove("open");
-    });
+--- Page ${i} ---
+` + pageText;
+                } else {
+                    // Fallback to OCR for image-based / scanned PDF pages
+                    statusEl.textContent = `Running OCR on scanned page ${i} of ${pdf.numPages}...`;
+                    const viewport = page.getViewport({ scale: 2.0 });
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    await page.render({ canvasContext: ctx, viewport }).promise;
+                    const ocrRes = await Tesseract.recognize(canvas, 'eng+urd+hin+ara');
+                    extracted += `
 
-    // Init
-    renderBookmarks();
-  </script>
+--- Page ${i} (OCR) ---
+` + ocrRes.data.text.trim();
+                }
+            }
+
+            textDisplay.value = extracted.trim();
+            updateVoiceBadge();
+            statusEl.textContent = `PDF processed (${pdf.numPages} pages). Ready to play!`;
+        } catch (err) {
+            statusEl.textContent = 'PDF Error: ' + err.message;
+        }
+    }
+</script>
 </body>
 </html>
