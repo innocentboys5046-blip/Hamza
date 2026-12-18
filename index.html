@@ -1,2525 +1,2715 @@
-<!DOCTYPE html>   
-<html lang="en" data-theme="light">   
-<head>   
-<meta charset="UTF-8" />   
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />   
-<title>Accessible Multi-Format Reader, Highlight Scanner &amp; AI Tutor</title>   
-<!-- External CDNs for PDF, DOCX, and OCR (with graceful fallbacks if offline) -->   
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>   
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>   
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>   
-<style>   
-:root {   
---bg: #f8fafc;   
---surface: #ffffff;   
---surface-alt: #f1f5f9;   
---text: #0f172a;   
---text-muted: #475569;   
---border: #cbd5e1;   
---primary: #2563eb;   
---primary-hover: #1d4ed8;   
---primary-text: #ffffff;   
---accent: #7c3aed;   
---accent-soft: #ede9fe;   
---hl-yellow: #fef08a;   
---hl-green: #bbf7d0;   
---hl-blue: #bfdbfe;   
---hl-pink: #fbcfe8;   
---active-seg: #dbeafe;   
---active-border: #2563eb;   
---danger: #dc2626;   
---focus-ring: #f59e0b;   
-}   
-  
-[data-theme="dark"] {   
---bg: #0f172a;   
---surface: #1e293b;   
---surface-alt: #334155;   
---text: #f8fafc;   
---text-muted: #cbd5e1;   
---border: #475569;   
---primary: #3b82f6;   
---primary-hover: #60a5fa;   
---primary-text: #0f172a;   
---accent: #a78bfa;   
---accent-soft: #2e1065;   
---hl-yellow: #854d0e;   
---hl-green: #166534;   
---hl-blue: #1e40af;   
---hl-pink: #9d174d;   
---active-seg: #1e3a8a;   
---active-border: #60a5fa;   
---danger: #ef4444;   
---focus-ring: #fbbf24;   
-}   
-  
-[data-theme="high-contrast"] {   
---bg: #000000;   
---surface: #000000;   
---surface-alt: #111111;   
---text: #ffffff;   
---text-muted: #ffff00;   
---border: #ffffff;   
---primary: #ffff00;   
---primary-hover: #ffd700;   
---primary-text: #000000;   
---accent: #00ffff;   
---accent-soft: #111111;   
---hl-yellow: #ffff00;   
---hl-green: #00ff00;   
---hl-blue: #00ffff;   
---hl-pink: #ff00ff;   
---active-seg: #222222;   
---active-border: #ffff00;   
---danger: #ff4444;   
---focus-ring: #00ffff;   
-}   
-  
-* {   
-box-sizing: border-box;   
-margin: 0;   
-padding: 0;   
-}   
-  
-body {   
-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Nastaliq Urdu", "Noto Sans Arabic", "Noto Sans Devanagari", sans-serif;   
-background: var(--bg);   
-color: var(--text);   
-min-height: 100vh;   
-display: flex;   
-flex-direction: column;   
-line-height: 1.6;   
-}   
-  
-*:focus-visible {   
-outline: 3px solid var(--focus-ring);   
-outline-offset: 2px;   
-}   
-  
-header {   
-background: var(--surface);   
-border-bottom: 2px solid var(--border);   
-padding: 14px 20px;   
-display: flex;   
-flex-wrap: wrap;   
-justify-content: space-between;   
-align-items: center;   
-gap: 12px;   
-}   
-  
-header h1 {   
-font-size: 1.25rem;   
-font-weight: 700;   
-}   
-  
-.theme-group {   
-display: flex;   
-gap: 8px;   
-align-items: center;   
-}   
-  
-.layout {   
-flex: 1;   
-max-width: 1320px;   
-width: 100%;   
-margin: 18px auto;   
-padding: 0 16px;   
-display: grid;   
-grid-template-columns: 1fr 390px;   
-gap: 18px;   
-}   
-  
-@media (max-width: 980px) {   
-.layout {   
-grid-template-columns: 1fr;   
-}   
-}   
-  
-.card {   
-background: var(--surface);   
-border: 1px solid var(--border);   
-border-radius: 12px;   
-padding: 18px;   
-margin-bottom: 16px;   
-}   
-  
-.card h2, .card h3 {   
-font-size: 1.08rem;   
-margin-bottom: 10px;   
-}   
-  
-.row {   
-display: flex;   
-flex-wrap: wrap;   
-gap: 8px;   
-align-items: center;   
-margin-bottom: 10px;   
-}   
-  
-button, select, input[type="text"], input[type="password"], input[type="file"] {   
-font-family: inherit;   
-font-size: 0.92rem;   
-border-radius: 8px;   
-padding: 8px 13px;   
-border: 1px solid var(--border);   
-background: var(--surface-alt);   
-color: var(--text);   
-}   
-  
-button {   
-background: var(--primary);   
-color: var(--primary-text);   
-border: 1px solid var(--primary);   
-font-weight: 600;   
-cursor: pointer;   
-}   
-  
-button:hover:not(:disabled) {   
-background: var(--primary-hover);   
-}   
-  
-button.secondary {   
-background: var(--surface-alt);   
-color: var(--text);   
-border: 1px solid var(--border);   
-}   
-  
-button.accent {   
-background: var(--accent);   
-color: #ffffff;   
-border-color: var(--accent);   
-}   
-  
-[data-theme="high-contrast"] button.accent {   
-color: #000000;   
-}   
-  
-button.danger {   
-background: var(--danger);   
-color: #ffffff;   
-border-color: var(--danger);   
-}   
-  
-button.chip {   
-font-size: 0.8rem;   
-padding: 5px 10px;   
-border-radius: 999px;   
-background: var(--accent-soft);   
-color: var(--text);   
-border: 1px solid var(--border);   
-}   
-  
-button.chip:hover:not(:disabled) {   
-background: var(--accent);   
-color: #ffffff;   
-}   
-  
-button:disabled {   
-opacity: 0.5;   
-cursor: not-allowed;   
-}   
-  
-textarea {   
-width: 100%;   
-min-height: 110px;   
-padding: 12px;   
-border-radius: 8px;   
-border: 1px solid var(--border);   
-background: var(--surface-alt);   
-color: var(--text);   
-font-size: 0.98rem;   
-line-height: 1.55;   
-resize: vertical;   
-}   
-  
-.status-bar {   
-padding: 10px 14px;   
-border-radius: 8px;   
-background: var(--surface-alt);   
-border-left: 4px solid var(--primary);   
-font-size: 0.92rem;   
-margin-bottom: 12px;   
-}   
-  
-.reader-box {   
-border: 1px solid var(--border);   
-border-radius: 10px;   
-padding: 16px;   
-min-height: 280px;   
-max-height: 540px;   
-overflow-y: auto;   
-background: var(--surface);   
-font-size: 1.08rem;   
-line-height: 1.8;   
-}   
-  
-.segment {   
-padding: 8px 10px;   
-margin-bottom: 6px;   
-border-radius: 6px;   
-cursor: pointer;   
-border-left: 3px solid transparent;   
-transition: background 0.15s;   
-display: flex;   
-justify-content: space-between;   
-align-items: flex-start;   
-gap: 10px;   
-}   
-  
-.segment[dir="rtl"] {   
-text-align: right;   
-border-left: none;   
-border-right: 3px solid transparent;   
-}   
-  
-.segment:hover {   
-background: var(--surface-alt);   
-}   
-  
-.segment.active {   
-background: var(--active-seg);   
-border-left-color: var(--active-border);   
-font-weight: 500;   
-}   
-  
-.segment[dir="rtl"].active {   
-border-left-color: transparent;   
-border-right-color: var(--active-border);   
-}   
-  
-.segment-body {   
-flex: 1;   
-}   
-  
-.seg-tutor-btn {   
-font-size: 0.76rem;   
-padding: 4px 8px;   
-border-radius: 6px;   
-background: var(--accent-soft);   
-color: var(--text);   
-border: 1px solid var(--border);   
-white-space: nowrap;   
-flex-shrink: 0;   
-}   
-  
-.seg-tutor-btn:hover {   
-background: var(--accent);   
-color: #ffffff;   
-}   
-  
-.hl-mark {   
-padding: 2px 5px;   
-border-radius: 4px;   
-font-weight: 600;   
-}   
-  
-.hl-yellow { background: var(--hl-yellow); color: #000000; }   
-.hl-green { background: var(--hl-green); color: #000000; }   
-.hl-blue { background: var(--hl-blue); color: #000000; }   
-.hl-pink { background: var(--hl-pink); color: #000000; }   
-  
-[data-theme="high-contrast"] .hl-mark {   
-color: #000000 !important;   
-border: 1px solid #ffffff;   
-}   
-  
-.sidebar-list {   
-max-height: 200px;   
-overflow-y: auto;   
-border: 1px solid var(--border);   
-border-radius: 8px;   
-padding: 6px;   
-}   
-  
-.list-item {   
-padding: 8px 10px;   
-border-bottom: 1px solid var(--border);   
-font-size: 0.88rem;   
-display: flex;   
-justify-content: space-between;   
-align-items: flex-start;   
-gap: 8px;   
-}   
-  
-.list-item:last-child {   
-border-bottom: none;   
-}   
-  
-.list-item-text {   
-flex: 1;   
-cursor: pointer;   
-}   
-  
-.badge {   
-display: inline-block;   
-font-size: 0.75rem;   
-padding: 2px 6px;   
-border-radius: 4px;   
-background: var(--surface-alt);   
-border: 1px solid var(--border);   
-margin-right: 4px;   
-font-weight: 700;   
-}   
-  
-.dict-result {   
-margin-top: 10px;   
-padding: 10px;   
-border-radius: 8px;   
-background: var(--surface-alt);   
-border: 1px solid var(--border);   
-font-size: 0.9rem;   
-}   
-  
-/* AI Tutor Panel Styles */   
-.tutor-card {   
-border: 2px solid var(--accent);   
-}   
-  
-.tutor-header {   
-display: flex;   
-justify-content: space-between;   
-align-items: center;   
-gap: 8px;   
-margin-bottom: 8px;   
-}   
-  
-.tutor-context-box {   
-font-size: 0.82rem;   
-padding: 8px 10px;   
-border-radius: 8px;   
-background: var(--accent-soft);   
-border: 1px solid var(--border);   
-margin-bottom: 10px;   
-color: var(--text);   
-}   
-  
-.tutor-chat-log {   
-max-height: 310px;   
-overflow-y: auto;   
-border: 1px solid var(--border);   
-border-radius: 8px;   
-padding: 10px;   
-background: var(--bg);   
-display: flex;   
-flex-direction: column;   
-gap: 10px;   
-margin-bottom: 10px;   
-}   
-  
-.tutor-msg {   
-padding: 9px 12px;   
-border-radius: 10px;   
-font-size: 0.9rem;   
-line-height: 1.55;   
-white-space: pre-wrap;   
-word-break: break-word;   
-}   
-  
-.tutor-msg.user {   
-background: var(--primary);   
-color: var(--primary-text);   
-align-self: flex-end;   
-max-width: 88%;   
-}   
-  
-.tutor-msg.ai {   
-background: var(--surface-alt);   
-color: var(--text);   
-border: 1px solid var(--border);   
-align-self: stretch;   
-}   
-  
-.tutor-msg-actions {   
-display: flex;   
-gap: 6px;   
-margin-top: 6px;   
-justify-content: flex-end;   
-}   
-  
-.tutor-msg-actions button {   
-font-size: 0.75rem;   
-padding: 3px 8px;   
-}   
-  
-.tutor-settings-drawer {   
-padding: 10px;   
-border-radius: 8px;   
-background: var(--surface-alt);   
-border: 1px solid var(--border);   
-margin-bottom: 10px;   
-font-size: 0.85rem;   
-}   
-  
-footer {   
-text-align: center;   
-padding: 16px;   
-background: var(--surface);   
-border-top: 2px solid var(--border);   
-color: var(--text-muted);   
-font-size: 0.92rem;   
-font-weight: 600;   
-}   
-</style>   
-</head>   
-<body>   
-<header>   
-<h1>Accessible Multi-Format Book, PDF &amp; Image Reader</h1>   
-<div class="theme-group" role="group" aria-label="Theme Switcher">   
-<button type="button" class="secondary" data-theme-btn="light">Light</button>   
-<button type="button" class="secondary" data-theme-btn="dark">Dark</button>   
-<button type="button" class="secondary" data-theme-btn="high-contrast">High Contrast</button>   
-</div>   
-</header>   
-  
-<main class="layout">   
-<!-- Left / Primary Column -->   
-<section aria-label="Document Reader and Playback">   
-<div class="card">   
-<h2>1. Upload File or Paste Text</h2>   
-<p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 10px;">   
-Supports <strong>PDF</strong> (text layer + automatic multi-language OCR fallback for scanned/CamScanner pages + highlight annotations), <strong>DOCX</strong>, <strong>TXT</strong>, <strong>Markdown (==highlight==)</strong>, <strong>HTML (&lt;mark&gt; / background-color)</strong>, and <strong>Images</strong> (PNG/JPG/WEBP multi-script OCR + Yellow/Green/Blue/Pink highlighter detection).   
-</p>   
-<div class="row">   
-<input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.markdown,.html,.htm,image/*" aria-label="Upload document or image" />   
-<button type="button" id="loadPasteBtn" class="secondary">Load Pasted Text</button>   
-<button type="button" id="rescanBtn" class="secondary">Rescan Highlights</button>   
-</div>   
-<textarea id="pasteInput" dir="auto" placeholder="Or paste text in any language here (wrap highlights with ==double equals== for automatic detection)..."></textarea>   
-</div>   
-  
-<div class="card">   
-<h2>2. Playback, Language &amp; Audio Export</h2>   
-<div id="statusBar" class="status-bar" role="status" aria-live="polite">   
-Ready. Upload a file or paste text to begin reading.   
-</div>   
-  
-<div class="row" role="group" aria-label="Playback Controls">   
-<button type="button" id="playBtn" aria-label="Play">▶ Play</button>   
-<button type="button" id="pauseBtn" class="secondary" aria-label="Pause">⏸ Pause</button>   
-<button type="button" id="stopBtn" class="secondary" aria-label="Stop">⏹ Stop</button>   
-<button type="button" id="back10Btn" class="secondary" aria-label="Rewind 10 seconds">-10s</button>   
-<button type="button" id="fwd10Btn" class="secondary" aria-label="Forward 10 seconds">+10s</button>   
-<label for="rateSelect" style="font-size: 0.88rem; font-weight: 600;">Speed:</label>   
-<select id="rateSelect" aria-label="Playback speed">   
-<option value="0.75">0.75x</option>   
-<option value="1" selected>1.0x</option>   
-<option value="1.25">1.25x</option>   
-<option value="1.5">1.5x</option>   
-<option value="1.75">1.75x</option>   
-<option value="2">2.0x</option>   
-</select>   
-</div>   
-  
-<div class="row" role="group" aria-label="Language and OCR Controls">   
-<label for="ttsLangSelect" style="font-size: 0.88rem; font-weight: 600;">TTS Language:</label>   
-<select id="ttsLangSelect" aria-label="Text-to-speech language">   
-<option value="auto" selected>Auto-Detect (All Languages)</option>   
-<option value="ur-PK">Urdu (اردو - ur-PK)</option>   
-<option value="en-US">English (en-US)</option>   
-<option value="ar-SA">Arabic (العربية - ar-SA)</option>   
-<option value="hi-IN">Hindi (हिन्दी - hi-IN)</option>   
-<option value="pa-IN">Punjabi (ਪੰਜਾਬੀ - pa-IN)</option>   
-<option value="fa-IR">Persian (فارسی - fa-IR)</option>   
-<option value="es-ES">Spanish (Español - es-ES)</option>   
-<option value="fr-FR">French (Français - fr-FR)</option>   
-<option value="de-DE">German (Deutsch - de-DE)</option>   
-<option value="zh-CN">Chinese (中文 - zh-CN)</option>   
-<option value="ja-JP">Japanese (日本語 - ja-JP)</option>   
-<option value="ko-KR">Korean (한국어 - ko-KR)</option>   
-<option value="ru-RU">Russian (Русский - ru-RU)</option>   
-<option value="tr-TR">Turkish (Türkçe - tr-TR)</option>   
-</select>   
-<label for="voiceSelect" style="font-size: 0.88rem; font-weight: 600;">Voice:</label>   
-<select id="voiceSelect" aria-label="Preferred TTS voice" style="max-width: 220px;">   
-<option value="auto" selected>Auto Best Matching Voice</option>   
-</select>   
-<label for="ocrLangSelect" style="font-size: 0.88rem; font-weight: 600;">OCR Script:</label>   
-<select id="ocrLangSelect" aria-label="OCR language script pack">   
-<option value="auto" selected>Auto Multi-Script (All Scripts + Eng/Urd/Ara)</option>   
-<option value="urd+eng+ara">Urdu + English + Arabic</option>   
-<option value="eng">English Only (Fast)</option>   
-<option value="hin+eng">Hindi + English</option>   
-<option value="pan+eng">Punjabi + English</option>   
-<option value="fas+eng">Persian + English</option>   
-<option value="chi_sim+eng">Chinese Simplified + English</option>   
-<option value="jpn+eng">Japanese + English</option>   
-<option value="kor+eng">Korean + English</option>   
-<option value="rus+eng">Russian + English</option>   
-<option value="spa+fra+deu+eng">European (ES/FR/DE/EN)</option>   
-</select>   
-</div>   
-  
-<div class="row" role="group" aria-label="PDF Page and Voice Controls">   
-<button type="button" id="prevPageBtn" class="secondary" disabled>◀ Prev Page</button>   
-<span id="pageIndicator" style="font-size: 0.9rem; font-weight: 600;">Page 1 / 1</span>   
-<button type="button" id="nextPageBtn" class="secondary" disabled>Next Page ▶</button>   
-<button type="button" id="voiceCmdBtn" class="secondary">🎙️ Voice Commands: Off</button>   
-<button type="button" id="downloadWavBtn" class="secondary">⬇ Download Audio (WAV)</button>   
-</div>   
-  
-<p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;">   
-Shortcuts: <strong>Space</strong> = Play/Pause | <strong>Left / Right Arrow</strong> = Previous / Next segment | <strong>Double-click</strong> any word for Dictionary &amp; AI Tutor | Voice commands: <em>"Play", "Pause", "Stop", "Next", "Back", "Bookmark", "Explain"</em>.   
-</p>   
-  
-<div id="readerView" class="reader-box" tabindex="0" aria-label="Document content segments">   
-<p style="color: var(--text-muted);">Loaded text segments and detected highlights will appear here. Click any segment to start reading from that point, or click "Ask Tutor" on any line for instant AI explanations.</p>   
-</div>   
-</div>   
-</section>   
-  
-<!-- Right / Sidebar Column -->   
-<aside aria-label="AI Tutor, Highlights, Bookmarks, and Dictionary">   
-<!-- Interactive AI Tutor Card -->   
-<div class="card tutor-card" aria-label="AI Tutor Assistant">   
-<div class="tutor-header">   
-<h3 style="margin-bottom: 0;">🎓 AI Reading Tutor</h3>   
-<div style="display: flex; gap: 6px;">   
-<button type="button" id="tutorSettingsToggle" class="secondary" style="font-size: 0.78rem; padding: 4px 8px;" aria-expanded="false" aria-controls="tutorSettingsDrawer">⚙ API</button>   
-<button type="button" id="tutorClearBtn" class="secondary" style="font-size: 0.78rem; padding: 4px 8px;">Clear</button>   
-</div>   
-</div>   
-  
-<div id="tutorSettingsDrawer" class="tutor-settings-drawer" hidden>   
-<p style="margin-bottom: 6px; font-weight: 600;">Optional Gemini API Key (for Live Cloud AI)</p>   
-<p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 6px;">   
-Works immediately offline/built-in for explanations, word definitions, key points, and Q&amp;A. Add a Gemini API key for deep generative tutoring.   
-</p>   
-<div class="row" style="margin-bottom: 6px;">   
-<input type="password" id="tutorApiKeyInput" placeholder="AIzaSy... (stored locally)" style="flex: 1; font-size: 0.82rem; padding: 6px 9px;" aria-label="Gemini API Key" />   
-<button type="button" id="tutorSaveKeyBtn" style="font-size: 0.8rem; padding: 6px 10px;">Save</button>   
-</div>   
-<div class="row" style="margin-bottom: 0;">   
-<label for="tutorLangMode" style="font-size: 0.8rem; font-weight: 600;">Reply Language:</label>   
-<select id="tutorLangMode" style="font-size: 0.8rem; padding: 4px 8px; flex: 1;">   
-<option value="auto" selected>Match Question / Passage</option>   
-<option value="ur">Urdu (اردو)</option>   
-<option value="en">English</option>   
-<option value="bilingual">Bilingual (Urdu + English)</option>   
-</select>   
-</div>   
-</div>   
-  
-<div id="tutorActiveContext" class="tutor-context-box" aria-live="polite">   
-<strong>Active Passage:</strong> None loaded yet. Load text or click any segment in the reader.   
-</div>   
-  
-<div class="row" role="group" aria-label="Quick AI Tutor Actions" style="margin-bottom: 8px;">   
-<button type="button" class="chip" data-tutor-action="explain">✨ Explain Line</button>   
-<button type="button" class="chip" data-tutor-action="simple">🧩 Simple Words</button>   
-<button type="button" class="chip" data-tutor-action="define">📖 Define Key Word</button>   
-<button type="button" class="chip" data-tutor-action="summary">📝 Summarize Page</button>   
-<button type="button" class="chip" data-tutor-action="quiz">❓ Quiz Me</button>   
-</div>   
-  
-<div id="tutorChatLog" class="tutor-chat-log" role="log" aria-live="polite" aria-label="AI Tutor conversation">   
-<div class="tutor-msg ai" dir="auto">   
-Assalam-o-Alaikum! I am your AI Reading Tutor. Load any book, PDF, or image—then ask me to explain difficult paragraphs, define words in English or Urdu, summarize the page, or answer questions about what you are reading.   
-</div>   
-</div>   
-  
-<div class="row" style="margin-bottom: 0;">   
-<input type="text" id="tutorInput" dir="auto" placeholder="Ask about this passage or word..." style="flex: 1;" aria-label="Ask AI Tutor a question" />   <button type="button" id="tutorAskBtn" class="accent">Ask</button>   
-</div>   
-</div>   
-  
-<div class="card">   
-<h3>Detected Highlights (<span id="hlCount">0</span>)</h3>   
-<div id="highlightsList" class="sidebar-list">   
-<div class="list-item"><span style="color: var(--text-muted);">No highlights detected yet.</span></div>   
-</div>   
-</div>   
-  
-<div class="card">   
-<h3>Smart Bookmarks (<span id="bmCount">0</span>)</h3>   
-<div class="row">   
-<button type="button" id="addBookmarkBtn">+ Bookmark Position</button>   
-<button type="button" id="exportJsonBtn" class="secondary">Export JSON</button>   
-</div>   
-<div id="bookmarksList" class="sidebar-list">   
-<div class="list-item"><span style="color: var(--text-muted);">No bookmarks saved yet.</span></div>   
-</div>   
-</div>   
-  
-<div class="card">   
-<h3>Quick Dictionary</h3>   
-<div class="row">   
-<input type="text" id="dictInput" dir="auto" placeholder="Enter word or double-click text..." style="flex: 1;" aria-label="Dictionary word search" />   
-<button type="button" id="dictSearchBtn">Lookup</button>   
-</div>   
-<div id="dictResult" class="dict-result" aria-live="polite">   
-Type a word above or double-click any word in the reader to view its definition and send it to the AI Tutor.   
-</div>   
-</div>   
-</aside>   
-</main>   
-  
-<footer>   
-Created by Muhammad Hamza   
-</footer>   
-  
-<canvas id="ocrCanvas" style="display:none;"></canvas>   
-  
-<script>   
-// Configure PDF.js worker if loaded   
-if (window.pdfjsLib) {   
-pdfjsLib.GlobalWorkerOptions.workerSrc =   
-"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";   
-}   
-  
-// =========================================================================   
-// Dynamic Multi-Language Script Detection & BCP-47 Locale Mapping Engine   
-// =========================================================================   
-const UNICODE_SCRIPT_RULES = [   
-// Urdu-specific Nastaliq / Perso-Arabic letters   
-{   
-name: "Urdu",   
-locale: "ur-PK",   
-fallbackLocales: ["ur-IN", "ur", "ar-SA", "fa-IR"],   
-rtl: true,   
-regex: /[ٹپچڈڑژکگںھہۂۃیےۓ]/g,   
-weight: 4   
-},   
-// Persian-specific letters   
-{   
-name: "Persian",   
-locale: "fa-IR",   
-fallbackLocales: ["fa", "ur-PK", "ar-SA"],   
-rtl: true,   
-regex: /[پچژگکی]/g,   
-weight: 2.5   
-},   
-// General Arabic script block   
-{   
-name: "Arabic",   
-locale: "ar-SA",   
-fallbackLocales: ["ar-EG", "ar-AE", "ar", "ur-PK"],   
-rtl: true,   
-regex: /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/g,   
-weight: 1   
-},   
-// Hebrew   
-{   
-name: "Hebrew",   
-locale: "he-IL",   
-fallbackLocales: ["he", "iw-IL"],   
-rtl: true,   
-regex: /[֐-׿יִ-ﭏ]/g,   
-weight: 1.5   
-},   
-// Syriac   
-{   
-name: "Syriac",   
-locale: "syr-SY",   
-fallbackLocales: ["ar-SA"],   
-rtl: true,   
-regex: /[܀-ݏ]/g,   
-weight: 1.5   
-},   
-// Thaana (Dhivehi)   
-{   
-name: "Thaana",   
-locale: "dv-MV",   
-fallbackLocales: ["dv"],   
-rtl: true,   
-regex: /[ހ-޿]/g,   
-weight: 1.5   
-},   
-// Devanagari (Hindi, Marathi, Nepali, Sanskrit)   
-{   
-name: "Hindi (Devanagari)",   
-locale: "hi-IN",   
-fallbackLocales: ["hi", "mr-IN", "ne-NP"],   
-rtl: false,   
-regex: /[ऀ-ॿ꣠-ꣿ]/g,   
-weight: 1.5   
-},   
-// Bengali / Assamese   
-{   
-name: "Bengali",   
-locale: "bn-BD",   
-fallbackLocales: ["bn-IN", "bn"],   
-rtl: false,   
-regex: /[ঀ-৿]/g,   
-weight: 1.5   
-},   
-// Gurmukhi (Punjabi)   
-{   
-name: "Punjabi (Gurmukhi)",   
-locale: "pa-IN",   
-fallbackLocales: ["pa", "hi-IN"],   
-rtl: false,   
-regex: /[਀-੿]/g,   
-weight: 1.5   
-},   
-// Gujarati   
-{   
-name: "Gujarati",   
-locale: "gu-IN",   
-fallbackLocales: ["gu"],   
-rtl: false,   
-regex: /[઀-૿]/g,   
-weight: 1.5   
-},   
-// Oriya / Odia   
-{   
-name: "Odia",   
-locale: "or-IN",   
-fallbackLocales: ["or"],   
-rtl: false,   
-regex: /[଀-୿]/g,   
-weight: 1.5   
-},   
-// Tamil   
-{   
-name: "Tamil",   
-locale: "ta-IN",   
-fallbackLocales: ["ta-LK", "ta"],   
-rtl: false,   
-regex: /[஀-௿]/g,   
-weight: 1.5   
-},   
-// Telugu   
-{   
-name: "Telugu",   
-locale: "te-IN",   
-fallbackLocales: ["te"],   
-rtl: false,   
-regex: /[ఀ-౿]/g,   
-weight: 1.5   
-},   
-// Kannada   
-{   
-name: "Kannada",   
-locale: "kn-IN",   
-fallbackLocales: ["kn"],   
-rtl: false,   
-regex: /[ಀ-೿]/g,   
-weight: 1.5   
-},   
-// Malayalam   
-{   
-name: "Malayalam",   
-locale: "ml-IN",   
-fallbackLocales: ["ml"],   
-rtl: false,   
-regex: /[ഀ-ൿ]/g,   
-weight: 1.5   
-},   
-// Sinhala   
-{   
-name: "Sinhala",   
-locale: "si-LK",   
-fallbackLocales: ["si"],   
-rtl: false,   
-regex: /[඀-෿]/g,   
-weight: 1.5   
-},   
-// Thai   
-{   
-name: "Thai",   
-locale: "th-TH",   
-fallbackLocales: ["th"],   
-rtl: false,   
-regex: /[฀-๿]/g,   
-weight: 1.5   
-},   
-// Lao   
-{   
-name: "Lao",   
-locale: "lo-LA",   
-fallbackLocales: ["lo"],   
-rtl: false,   
-regex: /[຀-໿]/g,   
-weight: 1.5   
-},   
-// Tibetan   
-{   
-name: "Tibetan",   
-locale: "bo-CN",   
-fallbackLocales: ["bo"],   
-rtl: false,   
-regex: /[ༀ-࿿]/g,   
-weight: 1.5   
-},   
-// Myanmar / Burmese   
-{   
-name: "Burmese",   
-locale: "my-MM",   
-fallbackLocales: ["my"],   
-rtl: false,   
-regex: /[က-႟]/g,   
-weight: 1.5   
-},   
-// Georgian   
-{   
-name: "Georgian",   
-locale: "ka-GE",   
-fallbackLocales: ["ka"],   
-rtl: false,   
-regex: /[Ⴀ-ჿⴀ-⴯]/g,   
-weight: 1.5   
-},   
-// Hangul (Korean)   
-{   
-name: "Korean",   
-locale: "ko-KR",   
-fallbackLocales: ["ko"],   
-rtl: false,   
-regex: /[가-힯ᄀ-ᇿ㄰-㆏]/g,   
-weight: 1.8   
-},   
-// Ethiopic (Amharic / Tigrinya)   
-{   
-name: "Amharic",   
-locale: "am-ET",   
-fallbackLocales: ["am"],   
-rtl: false,   
-regex: /[ሀ-፿]/g,   
-weight: 1.5   
-},   
-// Khmer   
-{   
-name: "Khmer",   
-locale: "km-KH",   
-fallbackLocales: ["km"],   
-rtl: false,   
-regex: /[ក-៿]/g,   
-weight: 1.5   
-},   
-// Hiragana & Katakana (Japanese)   
-{   
-name: "Japanese",   
-locale: "ja-JP",   
-fallbackLocales: ["ja"],   
-rtl: false,   
-regex: /[぀-ゟ゠-ヿㇰ-ㇿ]/g,   
-weight: 2.2   
-},   
-// CJK Unified Ideographs (Chinese, shared with Japanese Kanji)   
-{   
-name: "Chinese",   
-locale: "zh-CN",   
-fallbackLocales: ["zh-TW", "zh-HK", "zh", "ja-JP"],   
-rtl: false,   
-regex: /[一-鿿㐀-䶿豈-﫿]/g,   
-weight: 1.4   
-},   
-// Cyrillic (Russian, Ukrainian, Bulgarian, Serbian)   
-{   
-name: "Russian (Cyrillic)",   
-locale: "ru-RU",   
-fallbackLocales: ["ru", "uk-UA", "bg-BG"],   
-rtl: false,   
-regex: /[Ѐ-ӿԀ-ԯ]/g,   
-weight: 1.5   
-},   
-// Greek   
-{   
-name: "Greek",   
-locale: "el-GR",   
-fallbackLocales: ["el"],   
-rtl: false,   
-regex: /[Ͱ-Ͽἀ-῿]/g,   
-weight: 1.5   
-},   
-// Armenian   
-{   
-name: "Armenian",   
-locale: "hy-AM",   
-fallbackLocales: ["hy"],   
-rtl: false,   
-regex: /[԰-֏]/g,   
-weight: 1.5   
-},   
-// Latin Extended-A/B & Additional (European languages with diacritics)   
-{   
-name: "European Latin",   
-locale: "es-ES",   
-fallbackLocales: ["fr-FR", "de-DE", "pt-BR", "it-IT", "tr-TR", "en-US"],   
-rtl: false,   
-regex: /[À-ɏḀ-ỿ]/g,   
-weight: 1.1   
-},   
-// Basic Latin (English & general ASCII Latin)   
-{   
-name: "English",   
-locale: "en-US",   
-fallbackLocales: ["en-GB", "en"],   
-rtl: false,   
-regex: /[A-Za-z]/g,   
-weight: 1.0   
-}   
-];   
-  
-function refineLatinLanguage(text) {   
-const lower = " " + text.toLowerCase() + " ";   
-const cues = [   
-{ locale: "tr-TR", name: "Turkish", regex: /[ğüşöçıİ]|\b(ve|bir|bu|için|ile|olan|ama|çok)\b/g },   
-{ locale: "es-ES", name: "Spanish", regex: /[ñ¿¡]|\b(el|la|los|las|que|por|para|con|una|del)\b/g },   
-{ locale: "fr-FR", name: "French", regex: /[œç]|\b(le|la|les|des|est|dans|pour|avec|sur|une)\b/g },   
-{ locale: "de-DE", name: "German", regex: /[ß]|\b(der|die|das|und|ist|nicht|mit|auf|für|ein)\b/g },   
-{ locale: "pt-BR", name: "Portuguese", regex: /[ãõ]|\b(não|com|uma|para|dos|das|mais|como)\b/g },   
-{ locale: "id-ID", name: "Indonesian", regex: /\b(yang|dan|di|ini|itu|dengan|untuk|dari|tidak)\b/g }   
-];   
-  
-let best = { locale: "en-US", name: "English", score: 0 };   
-for (const cue of cues) {   
-const matches = lower.match(cue.regex);   
-const count = matches ? matches.length : 0;   
-if (count > best.score && count >= 2) {   
-best = { locale: cue.locale, name: cue.name, score: count };   
-}   
-}   
-return best;   
-}   
-  
-function refineArabicScriptLanguage(text) {   
-const urduOnly = (text.match(/[ٹڈڑںھہۂۃےۓ]/g) || []).length;   
-const urduWords = (text.match(/(?:^|\s)(کے|کی|کا|کو|میں|سے|ہے|ہیں|اور|نے|پر|اس|یہ|تھا|تھی)(?=\s|$)/g) || []).length;   
-const persianWords = (text.match(/(?:^|\s)(است|را|در|به|از|که|این|با|برای|شود)(?=\s|$)/g) || []).length;   
-const arabicWords = (text.match(/(?:^|\s)(في|من|على|إلى|أن|هذا|هذه|التي|الذي|مع|كان)(?=\s|$)/g) || []).length;   
-  
-if (urduOnly > 0 || urduWords >= Math.max(persianWords, arabicWords)) {   
-if (urduOnly > 0 || urduWords > 0) {   
-return { name: "Urdu", locale: "ur-PK", fallbackLocales: ["ur-IN", "ur", "ar-SA"], rtl: true };   
-}   
-}   
-if (persianWords > arabicWords && persianWords > 0) {   
-return { name: "Persian", locale: "fa-IR", fallbackLocales: ["fa", "ur-PK", "ar-SA"], rtl: true };   
-}   
-return { name: "Arabic", locale: "ar-SA", fallbackLocales: ["ar-EG", "ar-AE", "ar", "ur-PK"], rtl: true };   
-}   
-  
-function detectLanguageInfo(text) {   
-const clean = (text || "").trim();   
-if (!clean) {   
-return { name: "English", locale: "en-US", fallbackLocales: ["en"], rtl: false };   
-}   
-  
-let bestRule = null;   
-let bestScore = 0;   
-  
-for (const rule of UNICODE_SCRIPT_RULES) {   
-const matches = clean.match(rule.regex);   
-if (!matches) continue;   
-const score = matches.length * rule.weight;   
-if (score > bestScore) {   
-bestScore = score;   
-bestRule = rule;   
-}   
-}   
-  
-if (!bestRule) {   
-return { name: "English", locale: "en-US", fallbackLocales: ["en"], rtl: false };   
-}   
-  
-if (bestRule.locale === "ur-PK" || bestRule.locale === "fa-IR" || bestRule.locale === "ar-SA") {   
-return refineArabicScriptLanguage(clean);   
-}   
-  
-if (bestRule.locale === "en-US" || bestRule.locale === "es-ES") {   
-const refined = refineLatinLanguage(clean);   
-return {   
-name: refined.name,   
-locale: refined.locale,   
-fallbackLocales: [refined.locale.split("-")[0], "en-US"],   
-rtl: false   
-};   
-}   
-  
-return {   
-name: bestRule.name,   
-locale: bestRule.locale,   
-fallbackLocales: bestRule.fallbackLocales || [bestRule.locale.split("-")[0]],   
-rtl: Boolean(bestRule.rtl)   
-};   
-}   
-  
-// Application State   
-const state = {   
-fileName: "Pasted Text",   
-fileType: "text",   
-pdfDoc: null,   
-currentPage: 1,   
-totalPages: 1,   
-segments: [], // { text, html, isHighlight, hlColor, langInfo }   
-highlights: [], // { segmentIndex, text, label, color }   
-currentSegmentIndex: 0,   
-isPlaying: false,   
-isPaused: false,   
-rate: 1.0,   
-selectedTtsLang: "auto",   
-selectedVoiceURI: "auto",   
-selectedOcrLang: "auto",   
-availableVoices: [],   
-bookmarks: JSON.parse(localStorage.getItem("hamza_smart_bookmarks_v1") || "[]"),   
-recognition: null,   
-voiceActive: false,   
-tutorApiKey: localStorage.getItem("hamza_tutor_gemini_key_v1") || "",   
-tutorLangMode: localStorage.getItem("hamza_tutor_lang_mode_v1") || "auto",   
-tutorHistory: []   
-};   
-  
-// DOM References   
-const el = {   
-fileInput: document.getElementById("fileInput"),   
-pasteInput: document.getElementById("pasteInput"),   
-loadPasteBtn: document.getElementById("loadPasteBtn"),   
-rescanBtn: document.getElementById("rescanBtn"),   
-statusBar: document.getElementById("statusBar"),   
-playBtn: document.getElementById("playBtn"),   
-pauseBtn: document.getElementById("pauseBtn"),   
-stopBtn: document.getElementById("stopBtn"),   
-back10Btn: document.getElementById("back10Btn"),   
-fwd10Btn: document.getElementById("fwd10Btn"),   
-rateSelect: document.getElementById("rateSelect"),   
-ttsLangSelect: document.getElementById("ttsLangSelect"),   
-voiceSelect: document.getElementById("voiceSelect"),   
-ocrLangSelect: document.getElementById("ocrLangSelect"),   
-prevPageBtn: document.getElementById("prevPageBtn"),   
-nextPageBtn: document.getElementById("nextPageBtn"),   
-pageIndicator: document.getElementById("pageIndicator"),   
-voiceCmdBtn: document.getElementById("voiceCmdBtn"),   
-downloadWavBtn: document.getElementById("downloadWavBtn"),   
-readerView: document.getElementById("readerView"),   
-hlCount: document.getElementById("hlCount"),   
-highlightsList: document.getElementById("highlightsList"),   
-bmCount: document.getElementById("bmCount"),   
-addBookmarkBtn: document.getElementById("addBookmarkBtn"),   
-exportJsonBtn: document.getElementById("exportJsonBtn"),   
-bookmarksList: document.getElementById("bookmarksList"),   
-dictInput: document.getElementById("dictInput"),   
-dictSearchBtn: document.getElementById("dictSearchBtn"),   
-dictResult: document.getElementById("dictResult"),   
-ocrCanvas: document.getElementById("ocrCanvas"),   
-// AI Tutor Elements   
-tutorSettingsToggle: document.getElementById("tutorSettingsToggle"),   
-tutorSettingsDrawer: document.getElementById("tutorSettingsDrawer"),   
-tutorApiKeyInput: document.getElementById("tutorApiKeyInput"),   
-tutorSaveKeyBtn: document.getElementById("tutorSaveKeyBtn"),   
-tutorLangMode: document.getElementById("tutorLangMode"),   
-tutorClearBtn: document.getElementById("tutorClearBtn"),   
-tutorActiveContext: document.getElementById("tutorActiveContext"),   
-tutorChatLog: document.getElementById("tutorChatLog"),   
-tutorInput: document.getElementById("tutorInput"),   
-tutorAskBtn: document.getElementById("tutorAskBtn")   
-};   
-  
-function setStatus(msg) {   
-el.statusBar.textContent = msg;   
-}   
-  
-function escapeHtml(str) {   
-return String(str)   
-.replace(/&/g, "&amp;")   
-.replace(/</g, "&lt;")   
-.replace(/>/g, "&gt;")   
-.replace(/"/g, "&quot;");   
-}   
-  
-// Populate system TTS voices dynamically across all installed languages   
-function populateVoices() {   
-if (!("speechSynthesis" in window)) return;   
-const voices = window.speechSynthesis.getVoices() || [];   
-if (!voices.length) return;   
-state.availableVoices = voices;   
-  
-const prevValue = el.voiceSelect.value || "auto";   
-el.voiceSelect.innerHTML = '<option value="auto">Auto Best Matching Voice</option>';   
-  
-voices.forEach((v) => {   
-const opt = document.createElement("option");   
-opt.value = v.voiceURI;   
-opt.textContent = v.name + " (" + v.lang + ")";   
-el.voiceSelect.appendChild(opt);   
-});   
-  
-if (Array.from(el.voiceSelect.options).some((o) => o.value === prevValue)) {   
-el.voiceSelect.value = prevValue;   
-}   
-}   
-  
-if ("speechSynthesis" in window) {   
-populateVoices();   
-window.speechSynthesis.onvoiceschanged = populateVoices;   
-}   
-  
-function resolveBestVoice(targetLocale, fallbackLocales) {   
-const voices = state.availableVoices.length   
-? state.availableVoices   
-: ("speechSynthesis" in window ? window.speechSynthesis.getVoices() : []);   
-  
-if (state.selectedVoiceURI !== "auto") {   
-const manual = voices.find((v) => v.voiceURI === state.selectedVoiceURI);   
-if (manual) return manual;   
-}   
-  
-if (!voices.length || !targetLocale) return null;   
-  
-const candidates = [targetLocale, ...(fallbackLocales || [])]   
-.filter(Boolean)   
-.map((l) => l.toLowerCase());   
-  
-for (const candidate of candidates) {   
-const exact = voices.find((v) => v.lang && v.lang.toLowerCase() === candidate);   
-if (exact) return exact;   
-  
-const base = candidate.split("-")[0];   
-const prefixMatch = voices.find(   
-(v) => v.lang && v.lang.toLowerCase().startsWith(base + "-")   
-);   
-if (prefixMatch) return prefixMatch;   
-  
-const baseMatch = voices.find((v) => v.lang && v.lang.toLowerCase() === base);   
-if (baseMatch) return baseMatch;   
-}   
-return null;   
-}   
-  
-// Speak arbitrary text using the multi-language TTS engine (used by AI Tutor Read Aloud)   
-function speakCustomText(text, preferredLocale) {   
-if (!("speechSynthesis" in window) || !text) return;   
-window.speechSynthesis.cancel();   
-state.isPlaying = false;   
-state.isPaused = false;   
-  
-const detected = detectLanguageInfo(text);   
-const effectiveLocale =   
-preferredLocale ||   
-(state.selectedTtsLang === "auto" ? detected.locale : state.selectedTtsLang);   
-const matchedVoice = resolveBestVoice(effectiveLocale, detected.fallbackLocales);   
-  
-const u = new SpeechSynthesisUtterance(text);   
-u.lang = effectiveLocale;   
-if (matchedVoice) u.voice = matchedVoice;   
-u.rate = state.rate;   
-window.speechSynthesis.speak(u);   
-setStatus("AI Tutor speaking in " + detected.name + " [" + effectiveLocale + "]...");   
-}   
-  
-el.ttsLangSelect.addEventListener("change", () => {   
-state.selectedTtsLang = el.ttsLangSelect.value;   
-if (state.isPlaying && !state.isPaused) {   
-speakSegment(state.currentSegmentIndex);   
-} else {   
-setStatus("TTS language mode set to: " + el.ttsLangSelect.options[el.ttsLangSelect.selectedIndex].text);   
-}   
-});   
-  
-el.voiceSelect.addEventListener("change", () => {   
-state.selectedVoiceURI = el.voiceSelect.value;   
-if (state.isPlaying && !state.isPaused) {   
-speakSegment(state.currentSegmentIndex);   
-}   
-});   
-  
-el.ocrLangSelect.addEventListener("change", () => {   
-state.selectedOcrLang = el.ocrLangSelect.value;   
-setStatus("OCR script pack set to: " + el.ocrLangSelect.options[el.ocrLangSelect.selectedIndex].text);   
-});   
-  
-// Theme Switcher   
-const savedTheme = localStorage.getItem("hamza_reader_theme") || "light";   
-document.documentElement.setAttribute("data-theme", savedTheme);   
-document.querySelectorAll("[data-theme-btn]").forEach((btn) => {   
-btn.addEventListener("click", () => {   
-const theme = btn.getAttribute("data-theme-btn");   
-document.documentElement.setAttribute("data-theme", theme);   
-localStorage.setItem("hamza_reader_theme", theme);   
-setStatus("Theme switched to " + theme + ".");   
-});   
-});   
-  
-// Classify highlight by word count   
-function classifyHighlightLabel(text, langInfo) {   
-const words = text.trim().split(/\s+/).filter(Boolean);   
-const locale = (langInfo && langInfo.locale) || "en-US";   
-if (locale.startsWith("ur")) {   
-if (words.length <= 3) return "نمایاں لفظ";   
-if (words.length <= 18) return "نمایاں سطر";   
-return "نمایاں پیراگراف";   
-}   
-if (words.length <= 3) return "Highlighted word";   
-if (words.length <= 18) return "Highlighted line";   
-return "Highlighted paragraph";   
-}   
-  
-function parseMarkdownOrText(rawText) {   
-const lines = rawText   
-.split(/\r?\n+/)   
-.map((l) => l.trim())   
-.filter(Boolean);   
-  
-const segments = [];   
-lines.forEach((line) => {   
-const hasMarker = /==([^=]+)==/.test(line);   
-const cleanText = line.replace(/==([^=]+)==/g, "$1").trim();   
-const html = escapeHtml(line).replace(   
-/==([^=]+)==/g,   
-'<mark class="hl-mark hl-yellow">$1</mark>'   
-);   
-segments.push({   
-text: cleanText,   
-html: html,   
-isHighlight: hasMarker,   
-hlColor: "yellow",   
-langInfo: detectLanguageInfo(cleanText)   
-});   
-});   
-return segments;   
-}   
-  
-function parseHtmlDocument(rawHtml) {   
-const parser = new DOMParser();   
-const doc = parser.parseFromString(rawHtml, "text/html");   
-const blocks = Array.from(   
-doc.body.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6, blockquote, div")   
-).filter((node) => node.children.length === 0 || node.querySelector("mark, span, b, strong, em, i"));   
-  
-const sourceNodes = blocks.length ? blocks : [doc.body];   
-const segments = [];   
-const seen = new Set();   
-  
-sourceNodes.forEach((node) => {   
-const text = (node.textContent || "").replace(/\s+/g, " ").trim();   
-if (!text || seen.has(text)) return;   
-seen.add(text);   
-  
-let isHighlight = false;   
-let hlColor = "yellow";   
-const clone = node.cloneNode(true);   
-  clone.querySelectorAll("mark, [style*='background']").forEach((hlEl) => {   
-const styleAttr = (hlEl.getAttribute("style") || "").toLowerCase();   
-if (hlEl.tagName === "MARK" || styleAttr.includes("background")) {   
-isHighlight = true;   
-if (styleAttr.includes("green") || styleAttr.includes("bbf7d0")) hlColor = "green";   
-else if (styleAttr.includes("blue") || styleAttr.includes("bfdbfe")) hlColor = "blue";   
-else if (styleAttr.includes("pink") || styleAttr.includes("fbcfe8")) hlColor = "pink";   
-hlEl.classList.add("hl-mark", "hl-" + hlColor);   
-}   
-});   
-  
-segments.push({   
-text,   
-html: isHighlight ? clone.innerHTML : escapeHtml(text),   
-isHighlight,   
-hlColor,   
-langInfo: detectLanguageInfo(text)   
-});   
-});   
-  
-return segments.length ? segments : parseMarkdownOrText(doc.body.textContent || "");   
-}   
-  
-function updateTutorContextBanner() {   
-if (!state.segments.length) {   
-el.tutorActiveContext.innerHTML =   
-"<strong>Active Passage:</strong> None loaded yet. Load text or click any segment in the reader.";   
-return;   
-}   
-const seg = state.segments[state.currentSegmentIndex] || state.segments[0];   
-const preview = seg.text.slice(0, 95) + (seg.text.length > 95 ? "..." : "");   
-el.tutorActiveContext.innerHTML =   
-"<strong>Active Segment #" + (state.currentSegmentIndex + 1) +   
-" (" + escapeHtml(seg.langInfo.name) + "):</strong> " +   
-'<span dir="auto">' + escapeHtml(preview) + "</span>";   
-}   
-  
-function applySegments(segments) {   
-stopSpeech();   
-state.segments = segments.map((seg) => ({   
-...seg,   
-langInfo: seg.langInfo || detectLanguageInfo(seg.text)   
-}));   
-state.currentSegmentIndex = 0;   
-state.highlights = [];   
-  
-state.segments.forEach((seg, idx) => {   
-if (seg.isHighlight) {   
-state.highlights.push({   
-segmentIndex: idx,   
-text: seg.text,   
-label: classifyHighlightLabel(seg.text, seg.langInfo),   
-color: seg.hlColor || "yellow"   
-});   
-}   
-});   
-  
-renderReader();   
-renderHighlights();   
-updatePageControls();   
-updateTutorContextBanner();   
-}   
-  
-function renderReader() {   
-if (!state.segments.length) {   
-el.readerView.innerHTML = '<p style="color: var(--text-muted);">No readable text found on this page.</p>';   
-return;   
-}   
-  
-el.readerView.innerHTML = state.segments   
-.map((seg, idx) => {   
-const activeClass = idx === state.currentSegmentIndex ? " active" : "";   
-const langInfo = seg.langInfo || detectLanguageInfo(seg.text);   
-const dirAttr = langInfo.rtl ? ' dir="rtl"' : ' dir="ltr"';   
-const langAttr = ' lang="' + escapeHtml(langInfo.locale) + '"';   
-return (   
-'<div class="segment' + activeClass + '" data-seg-idx="' + idx + '"' + dirAttr + langAttr + ' tabindex="0">' +   
-'<div class="segment-body">' + seg.html + "</div>" +   
-'<button type="button" class="seg-tutor-btn" data-ask-seg="' + idx + '" aria-label="Ask AI Tutor about segment ' + (idx + 1) + '">🎓 Ask Tutor</button>' +   
-"</div>"   
-);   
-})   
-.join("");   
-  
-el.readerView.querySelectorAll(".segment").forEach((node) => {   
-node.addEventListener("click", (e) => {   
-if (e.target && e.target.closest("[data-ask-seg]")) return;   
-const idx = Number(node.getAttribute("data-seg-idx"));   
-jumpToSegment(idx, true);   
-});   
-});   
-  
-el.readerView.querySelectorAll("[data-ask-seg]").forEach((btn) => {   
-btn.addEventListener("click", (e) => {   
-e.stopPropagation();   
-const idx = Number(btn.getAttribute("data-ask-seg"));   
-jumpToSegment(idx, false);   
-runTutorAction("explain");   
-});   
-});   
-}   
-  
-function highlightActiveSegmentInDom() {   
-el.readerView.querySelectorAll(".segment").forEach((node) => {   
-const idx = Number(node.getAttribute("data-seg-idx"));   
-if (idx === state.currentSegmentIndex) {   
-node.classList.add("active");   
-node.scrollIntoView({ block: "nearest", behavior: "smooth" });   
-} else {   
-node.classList.remove("active");   
-}   
-});   
-updateTutorContextBanner();   
-}   
-  
-function renderHighlights() {   
-el.hlCount.textContent = String(state.highlights.length);   
-if (!state.highlights.length) {   
-el.highlightsList.innerHTML =   
-'<div class="list-item"><span style="color: var(--text-muted);">No highlights detected on this page.</span></div>';   
-return;   
-}   
-  
-el.highlightsList.innerHTML = state.highlights   
-.map(   
-(hl) =>   
-'<div class="list-item">' +   
-'<div class="list-item-text" data-hl-seg="' + hl.segmentIndex + '">' +   
-'<span class="badge">' + escapeHtml(hl.label) + "</span>" +   
-escapeHtml(hl.text.slice(0, 110)) + (hl.text.length > 110 ? "..." : "") +   
-"</div>" +   
-'<button type="button" class="secondary" data-hl-go="' + hl.segmentIndex + '">Go</button>' +   
-"</div>"   
-)   
-.join("");   
-  
-el.highlightsList.querySelectorAll("[data-hl-seg], [data-hl-go]").forEach((btn) => {   
-btn.addEventListener("click", () => {   
-const idx = Number(btn.getAttribute("data-hl-seg") || btn.getAttribute("data-hl-go"));   
-jumpToSegment(idx, true);   
-});   
-});   
-}   
-  
-function updatePageControls() {   
-el.pageIndicator.textContent = "Page " + state.currentPage + " / " + state.totalPages;   
-el.prevPageBtn.disabled = !(state.fileType === "pdf" && state.currentPage > 1);   
-el.nextPageBtn.disabled = !(state.fileType === "pdf" && state.currentPage < state.totalPages);   
-}   
-  
-// =========================================================================   
-// Multi-Language Tesseract OCR Configuration & Canvas Processing   
-// =========================================================================   
-function getTesseractLanguagePack() {   
-if (state.selectedOcrLang && state.selectedOcrLang !== "auto") {   
-return state.selectedOcrLang;   
-}   
-return "urd+eng+ara";   
-}   
-  
-function classifyHighlighterColor(r, g, b) {   
-if (r > 195 && g > 185 && b < 145) return "yellow";   
-if (g > 180 && r < 175 && b < 175 && g > r + 25) return "green";   
-if (b > 185 && r < 165 && g > 150) return "blue";   
-if (r > 195 && b > 150 && g < 165) return "pink";   
-return null;   
-}   
-  
-async function runMultiLangOcrOnCanvas(canvas, statusPrefix) {   
-if (!window.Tesseract) {   
-throw new Error("Tesseract.js OCR library could not load. Please check internet connection.");   
-}   
-  
-const primaryPack = getTesseractLanguagePack();   
-let worker = null;   
-  
-try {   
-setStatus(statusPrefix + " (Initializing multi-language OCR: " + primaryPack + ")...");   
-worker = await Tesseract.createWorker(primaryPack, 1, {   
-logger: (m) => {   
-if (m && m.status === "recognizing text" && typeof m.progress === "number") {   
-const pct = Math.round(m.progress * 100);   
-setStatus(statusPrefix + " — OCR Progress: " + pct + "% (" + primaryPack + ")");   
-}   
-}   
-});   
-} catch (primaryErr) {   
-setStatus(statusPrefix + " (Falling back to English OCR)...");   
-worker = await Tesseract.createWorker("eng");   
-}   
-  
-try {   
-await worker.setParameters({   
-preserve_interword_spaces: "1"   
-});   
-const ret = await worker.recognize(canvas);   
-return ret;   
-} finally {   
-await worker.terminate();   
-}   
-}   
-  
-function extractSegmentsFromOcrResult(ret, ctx) {   
-const lines = (ret && ret.data && ret.data.lines) || [];   
-const segments = [];   
-  
-lines.forEach((line) => {   
-const text = (line.text || "").replace(/\s+/g, " ").trim();   
-if (!text) return;   
-  
-const bbox = line.bbox;   
-let detectedColor = null;   
-  
-if (bbox && ctx) {   
-const w = Math.max(1, bbox.x1 - bbox.x0);   
-const h = Math.max(1, bbox.y1 - bbox.y0);   
-const imgData = ctx.getImageData(bbox.x0, bbox.y0, w, h).data;   
-const counts = { yellow: 0, green: 0, blue: 0, pink: 0 };   
-let sampled = 0;   
-  
-for (let i = 0; i < imgData.length; i += 16) {   
-sampled++;   
-const c = classifyHighlighterColor(imgData[i], imgData[i + 1], imgData[i + 2]);   
-if (c) counts[c]++;   
-}   
-  
-const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];   
-if (best && sampled > 0 && best[1] / sampled > 0.14) {   
-detectedColor = best[0];   
-}   
-}   
-  
-segments.push({   
-text,   
-html: detectedColor   
-? '<mark class="hl-mark hl-' + detectedColor + '">' + escapeHtml(text) + "</mark>"   
-: escapeHtml(text),   
-isHighlight: Boolean(detectedColor),   
-hlColor: detectedColor || "yellow",   
-langInfo: detectLanguageInfo(text)   
-});   
-});   
-  
-return segments.length ? segments : parseMarkdownOrText((ret && ret.data && ret.data.text) || "");   
-}   
-  
-async function loadPdfPage(pageNum) {   
-if (!state.pdfDoc) return;   
-setStatus("Loading PDF page " + pageNum + " of " + state.totalPages + "...");   
-state.currentPage = pageNum;   
-  
-const page = await state.pdfDoc.getPage(pageNum);   
-const textContent = await page.getTextContent();   
-const annotations = await page.getAnnotations();   
-  
-const highlightRects = annotations   
-.filter((a) => a.subtype === "Highlight" && Array.isArray(a.rect))   
-.map((a) => a.rect);   
-  
-const lineMap = new Map();   
-textContent.items.forEach((item) => {   
-if (!item.str || !item.str.trim()) return;   
-const x = item.transform[4];   
-const y = item.transform[5];   
-const yKey = Math.round(y / 6) * 6;   
-  
-const isAnnotated = highlightRects.some((rect) => {   
-const [x1, y1, x2, y2] = rect;   
-return x >= Math.min(x1, x2) - 8 &&   
-x <= Math.max(x1, x2) + 8 &&   
-y >= Math.min(y1, y2) - 8 &&   
-y <= Math.max(y1, y2) + 8;   
-});   
-  
-if (!lineMap.has(yKey)) {   
-lineMap.set(yKey, { y, parts: [], hasHighlight: false });   
-}   
-const entry = lineMap.get(yKey);   
-entry.parts.push({ text: item.str, isHl: isAnnotated });   
-if (isAnnotated) entry.hasHighlight = true;   
-});   
-  
-const sortedLines = Array.from(lineMap.values()).sort((a, b) => b.y - a.y);   
-let segments = sortedLines.map((lineObj) => {   
-const fullText = lineObj.parts.map((p) => p.text).join(" ").replace(/\s+/g, " ").trim();   
-const html = lineObj.parts   
-.map((p) =>   
-p.isHl   
-? '<mark class="hl-mark hl-yellow">' + escapeHtml(p.text) + "</mark>"   
-: escapeHtml(p.text)   
-)   
-.join(" ");   
-return {   
-text: fullText,   
-html,   
-isHighlight: lineObj.hasHighlight,   
-hlColor: "yellow",   
-langInfo: detectLanguageInfo(fullText)   
-};   
-}).filter((s) => s.text.length > 0);   
-  
-const combinedText = segments.map((s) => s.text).join(" ").trim();   
-const nonWatermarkText = combinedText.replace(/camscanner|scanned\s+by\s+camscanner/gi, "").trim();   
-  
-if (nonWatermarkText.length < 15) {   
-const viewport = page.getViewport({ scale: 2.0 });   
-const canvas = el.ocrCanvas;   
-canvas.width = viewport.width;   
-canvas.height = viewport.height;   
-const ctx = canvas.getContext("2d");   
-await page.render({ canvasContext: ctx, viewport }).promise;   
-  
-const ret = await runMultiLangOcrOnCanvas(   
-canvas,   
-"Scanned PDF page " + pageNum + "/" + state.totalPages   
-);   
-segments = extractSegmentsFromOcrResult(ret, ctx);   
-applySegments(segments);   
-setStatus(   
-"OCR complete for scanned PDF page " + pageNum + "/" + state.totalPages +   
-" (" + state.segments.length + " segments, " + state.highlights.length + " highlights)."   
-);   
-return;   
-}   
-  
-applySegments(segments);   
-setStatus(   
-"Loaded PDF page " + pageNum + "/" + state.totalPages +   
-" (" + state.highlights.length + " highlights detected)."   
-);   
-}   
-  
-async function processImageFile(file) {   
-setStatus("Loading image for multi-language OCR and highlight scanning...");   
-  
-const imgUrl = URL.createObjectURL(file);   
-const img = new Image();   
-await new Promise((resolve, reject) => {   
-img.onload = resolve;   
-img.onerror = reject;   
-img.src = imgUrl;   
-});   
-  
-const canvas = el.ocrCanvas;   
-canvas.width = img.naturalWidth;   
-canvas.height = img.naturalHeight;   
-const ctx = canvas.getContext("2d");   
-ctx.drawImage(img, 0, 0);   
-URL.revokeObjectURL(imgUrl);   
-  
-const ret = await runMultiLangOcrOnCanvas(canvas, "Scanning image");   
-const segments = extractSegmentsFromOcrResult(ret, ctx);   
-  
-state.fileType = "image";   
-state.pdfDoc = null;   
-state.currentPage = 1;   
-state.totalPages = 1;   
-applySegments(segments);   
-setStatus(   
-"Image OCR complete (" + state.segments.length + " segments, " +   
-state.highlights.length + " highlighted regions detected)."   
-);   
-}   
-  
-el.fileInput.addEventListener("change", async (e) => {   
-const file = e.target.files && e.target.files[0];   
-if (!file) return;   
-  
-state.fileName = file.name;   
-const nameLower = file.name.toLowerCase();   
-  
-try {   
-if (nameLower.endsWith(".pdf")) {   
-if (!window.pdfjsLib) {   
-setStatus("PDF.js library unavailable offline.");   
-return;   
-}   
-const buf = await file.arrayBuffer();   
-state.pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;   
-state.fileType = "pdf";   
-state.totalPages = state.pdfDoc.numPages;   
-await loadPdfPage(1);   
-} else if (nameLower.endsWith(".docx")) {   
-if (!window.mammoth) {   
-setStatus("Mammoth DOCX library unavailable offline.");   
-return;   
-}   
-setStatus("Extracting DOCX content...");   
-const buf = await file.arrayBuffer();   
-const result = await mammoth.convertToHtml({ arrayBuffer: buf });   
-state.fileType = "docx";   
-state.pdfDoc = null;   
-state.currentPage = 1;   
-state.totalPages = 1;   
-applySegments(parseHtmlDocument(result.value || ""));   
-setStatus("DOCX loaded (" + state.highlights.length + " highlights detected).");   
-} else if (nameLower.endsWith(".html") || nameLower.endsWith(".htm")) {   
-const text = await file.text();   
-state.fileType = "html";   
-state.pdfDoc = null;   
-state.currentPage = 1;   
-state.totalPages = 1;   
-applySegments(parseHtmlDocument(text));   
-setStatus("HTML loaded (" + state.highlights.length + " highlights detected).");   
-} else if (file.type.startsWith("image/")) {   
-await processImageFile(file);   
-} else {   
-const text = await file.text();   
-el.pasteInput.value = text;   
-state.fileType = "text";   
-state.pdfDoc = null;   
-state.currentPage = 1;   
-state.totalPages = 1;   
-applySegments(parseMarkdownOrText(text));   
-setStatus("Text/Markdown loaded (" + state.highlights.length + " highlights detected).");   
-}   
-} catch (err) {   
-console.error(err);   
-setStatus("Error loading file: " + err.message);   
-}   
-});   
-  
-el.loadPasteBtn.addEventListener("click", () => {   
-const raw = el.pasteInput.value.trim();   
-if (!raw) {   
-setStatus("Please enter or paste some text first.");   
-return;   
-}   
-state.fileName = "Pasted Text";   
-state.fileType = "text";   
-state.pdfDoc = null;   
-state.currentPage = 1;   
-state.totalPages = 1;   
-applySegments(parseMarkdownOrText(raw));   
-setStatus("Pasted text loaded (" + state.highlights.length + " highlights detected).");   
-});   
-  
-el.rescanBtn.addEventListener("click", () => {   
-if (!state.segments.length) return;   
-applySegments(state.segments);   
-setStatus("Rescanned highlights: " + state.highlights.length + " found.");   
-});   
-  
-// =========================================================================   
-// Dynamic Multi-Language SpeechSynthesis Playback Engine   
-// =========================================================================   
-function speakSegment(index) {   
-if (!("speechSynthesis" in window)) {   
-setStatus("SpeechSynthesis is not supported in this browser.");   
-return;   
-}   
-if (index < 0 || index >= state.segments.length) {   
-state.isPlaying = false;   
-state.isPaused = false;   
-setStatus("Finished reading page.");   
-return;   
-}   
-  
-window.speechSynthesis.cancel();   
-state.currentSegmentIndex = index;   
-state.isPlaying = true;   
-state.isPaused = false;   
-highlightActiveSegmentInDom();   
-  
-const seg = state.segments[index];   
-const detected = seg.langInfo || detectLanguageInfo(seg.text);   
-  
-const effectiveLocale =   
-state.selectedTtsLang === "auto" ? detected.locale : state.selectedTtsLang;   
-const fallbackLocales =   
-state.selectedTtsLang === "auto"   
-? detected.fallbackLocales   
-: [state.selectedTtsLang.split("-")[0], "en-US"];   
-const langDisplayName =   
-state.selectedTtsLang === "auto"   
-? detected.name + " [" + effectiveLocale + "]"   
-: effectiveLocale;   
-  
-const matchedVoice = resolveBestVoice(effectiveLocale, fallbackLocales);   
-const utterances = [];   
-  
-if (seg.isHighlight) {   
-const prefix = classifyHighlightLabel(seg.text, { locale: effectiveLocale });   
-const uPrefix = new SpeechSynthesisUtterance(prefix + ".");   
-uPrefix.lang = effectiveLocale;   
-if (matchedVoice) uPrefix.voice = matchedVoice;   
-uPrefix.rate = state.rate;   
-utterances.push(uPrefix);   
-setStatus(   
-"Reading [" + langDisplayName + "] (" + prefix + "): Segment " +   
-(index + 1) + " of " + state.segments.length   
-);   
-} else {   
-setStatus(   
-"Reading [" + langDisplayName + "]: Segment " +   
-(index + 1) + " of " + state.segments.length   
-);   
-}   
-  
-const uMain = new SpeechSynthesisUtterance(seg.text);   
-uMain.lang = effectiveLocale;   
-if (matchedVoice) uMain.voice = matchedVoice;   
-uMain.rate = state.rate;   
-uMain.onend = () => {   
-if (state.isPlaying && !state.isPaused) {   
-speakSegment(index + 1);   
-}   
-};   
-utterances.push(uMain);   
-  
-utterances.forEach((u) => window.speechSynthesis.speak(u));   
-}   
-  
-function playSpeech() {   
-if (!state.segments.length) {   
-setStatus("Nothing to read. Load a file or paste text first.");   
-return;   
-}   
-if (state.isPaused && window.speechSynthesis.paused) {   
-window.speechSynthesis.resume();   
-state.isPaused = false;   
-state.isPlaying = true;   
-setStatus("Resumed reading.");   
-return;   
-}   
-speakSegment(state.currentSegmentIndex);   
-}   
-  
-function pauseSpeech() {   
-if ("speechSynthesis" in window && state.isPlaying) {   
-window.speechSynthesis.pause();   
-state.isPaused = true;   
-setStatus("Paused.");   
-}   
-}   
-  
-function stopSpeech() {   
-if ("speechSynthesis" in window) {   
-window.speechSynthesis.cancel();   
-}   
-state.isPlaying = false;   
-state.isPaused = false;   
-setStatus("Stopped.");   
-}   
-  
-function jumpToSegment(idx, autoPlay) {   
-if (!state.segments.length) return;   
-const clamped = Math.max(0, Math.min(state.segments.length - 1, idx));   
-state.currentSegmentIndex = clamped;   
-highlightActiveSegmentInDom();   
-if (autoPlay || state.isPlaying) {   
-speakSegment(clamped);   
-}   
-}   
-  
-function skipSeconds(deltaSeconds) {   
-if (!state.segments.length) return;   
-const targetWords = Math.round((Math.abs(deltaSeconds) * 2.5) * state.rate);   
-const step = deltaSeconds < 0 ? -1 : 1;   
-let wordsCounted = 0;   
-let idx = state.currentSegmentIndex;   
-  
-while (idx + step >= 0 && idx + step < state.segments.length && wordsCounted < targetWords) {   
-idx += step;   
-wordsCounted += state.segments[idx].text.split(/\s+/).length;   
-}   
-jumpToSegment(idx, state.isPlaying);   
-}   
-  
-el.playBtn.addEventListener("click", playSpeech);   
-el.pauseBtn.addEventListener("click", pauseSpeech);   
-el.stopBtn.addEventListener("click", stopSpeech);   
-el.back10Btn.addEventListener("click", () => skipSeconds(-10));   
-el.fwd10Btn.addEventListener("click", () => skipSeconds(10));   
-  
-el.rateSelect.addEventListener("change", () => {   
-state.rate = Number(el.rateSelect.value) || 1.0;   
-if (state.isPlaying && !state.isPaused) {   
-speakSegment(state.currentSegmentIndex);   
-}   
-});   
-  
-el.prevPageBtn.addEventListener("click", () => {   
-if (state.fileType === "pdf" && state.currentPage > 1) {   
-loadPdfPage(state.currentPage - 1);   
-}   
-});   
-  
-el.nextPageBtn.addEventListener("click", () => {   
-if (state.fileType === "pdf" && state.currentPage < state.totalPages) {   
-loadPdfPage(state.currentPage + 1);   
-}   
-});   
-  
-// Keyboard Shortcuts   
-document.addEventListener("keydown", (e) => {   
-const tag = (e.target && e.target.tagName) || "";   
-if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;   
-  if (e.code === "Space") {   
-e.preventDefault();   
-if (state.isPlaying && !state.isPaused) pauseSpeech();   
-else playSpeech();   
-} else if (e.code === "ArrowRight") {   
-e.preventDefault();   
-jumpToSegment(state.currentSegmentIndex + 1, state.isPlaying);   
-} else if (e.code === "ArrowLeft") {   
-e.preventDefault();   
-jumpToSegment(state.currentSegmentIndex - 1, state.isPlaying);   
-}   
-});   
-  
-// Voice Commands via Web SpeechRecognition   
-function toggleVoiceCommands() {   
-const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;   
-if (!SpeechRec) {   
-setStatus("Voice commands (SpeechRecognition) are not supported in this browser.");   
-return;   
-}   
-  
-if (state.voiceActive && state.recognition) {   
-state.voiceActive = false;   
-state.recognition.stop();   
-el.voiceCmdBtn.textContent = "🎙️ Voice Commands: Off";   
-setStatus("Voice commands turned off.");   
-return;   
-}   
-  
-const rec = new SpeechRec();   
-rec.continuous = true;   
-rec.interimResults = false;   
-rec.lang = state.selectedTtsLang !== "auto" ? state.selectedTtsLang : "en-US";   
-  
-rec.onresult = (event) => {   
-const last = event.results[event.results.length - 1];   
-const transcript = (last[0].transcript || "").trim().toLowerCase();   
-setStatus('Voice command heard: "' + transcript + '"');   
-  
-if (transcript.includes("play") || transcript.includes("start")) playSpeech();   
-else if (transcript.includes("pause")) pauseSpeech();   
-else if (transcript.includes("stop")) stopSpeech();   
-else if (transcript.includes("next")) jumpToSegment(state.currentSegmentIndex + 1, true);   
-else if (transcript.includes("back") || transcript.includes("previous")) {   
-jumpToSegment(state.currentSegmentIndex - 1, true);   
-} else if (transcript.includes("bookmark")) addSmartBookmark();   
-else if (transcript.includes("explain") || transcript.includes("tutor")) {   
-runTutorAction("explain");   
-}   
-};   
-  
-rec.onend = () => {   
-if (state.voiceActive) rec.start();   
-};   
-  
-state.recognition = rec;   
-state.voiceActive = true;   
-rec.start();   
-el.voiceCmdBtn.textContent = "🎙️ Voice Commands: Listening";   
-setStatus("Voice commands active. Say Play, Pause, Stop, Next, Back, Bookmark, or Explain.");   
-}   
-  
-el.voiceCmdBtn.addEventListener("click", toggleVoiceCommands);   
-  
-// =========================================================================   
-// Interactive AI Reading Tutor (Contextual Explanations, Definitions & Q&A)   
-// =========================================================================   
-el.tutorApiKeyInput.value = state.tutorApiKey;   
-el.tutorLangMode.value = state.tutorLangMode;   
-  
-el.tutorSettingsToggle.addEventListener("click", () => {   
-const isHidden = el.tutorSettingsDrawer.hasAttribute("hidden");   
-if (isHidden) {   
-el.tutorSettingsDrawer.removeAttribute("hidden");   
-el.tutorSettingsToggle.setAttribute("aria-expanded", "true");   
-} else {   
-el.tutorSettingsDrawer.setAttribute("hidden", "");   
-el.tutorSettingsToggle.setAttribute("aria-expanded", "false");   
-}   
-});   
-  
-el.tutorSaveKeyBtn.addEventListener("click", () => {   
-state.tutorApiKey = el.tutorApiKeyInput.value.trim();   
-localStorage.setItem("hamza_tutor_gemini_key_v1", state.tutorApiKey);   
-setStatus(   
-state.tutorApiKey   
-? "Gemini API key saved locally for AI Tutor."   
-: "Gemini API key cleared (using built-in AI Tutor mode)."   
-);   
-});   
-  
-el.tutorLangMode.addEventListener("change", () => {   
-state.tutorLangMode = el.tutorLangMode.value;   
-localStorage.setItem("hamza_tutor_lang_mode_v1", state.tutorLangMode);   
-});   
-  
-el.tutorClearBtn.addEventListener("click", () => {   
-state.tutorHistory = [];   
-el.tutorChatLog.innerHTML =   
-'<div class="tutor-msg ai" dir="auto">Chat cleared. Select any passage or ask a question about your reading material!</div>';   
-});   
-  
-function appendTutorMessage(role, text, autoSpeak) {   
-const msgDiv = document.createElement("div");   
-msgDiv.className = "tutor-msg " + (role === "user" ? "user" : "ai");   
-msgDiv.setAttribute("dir", "auto");   
-  
-const bodySpan = document.createElement("div");   
-bodySpan.textContent = text;   
-msgDiv.appendChild(bodySpan);   
-  
-if (role === "ai") {   
-const actionsDiv = document.createElement("div");   
-actionsDiv.className = "tutor-msg-actions";   
-  
-const listenBtn = document.createElement("button");   
-listenBtn.type = "button";   
-listenBtn.className = "secondary";   
-listenBtn.textContent = "🔊 Read Aloud";   
-listenBtn.addEventListener("click", () => speakCustomText(text));   
-actionsDiv.appendChild(listenBtn);   
-  
-msgDiv.appendChild(actionsDiv);   
-if (autoSpeak) {   
-speakCustomText(text);   
-}   
-}   
-  
-el.tutorChatLog.appendChild(msgDiv);   
-el.tutorChatLog.scrollTop = el.tutorChatLog.scrollHeight;   
-return msgDiv;   
-}   
-  
-function getActiveReadingContext() {   
-const currentSeg = state.segments[state.currentSegmentIndex] || null;   
-const startIdx = Math.max(0, state.currentSegmentIndex - 2);   
-const endIdx = Math.min(state.segments.length, state.currentSegmentIndex + 4);   
-const surrounding = state.segments   
-.slice(startIdx, endIdx)   
-.map((s, i) => "[" + (startIdx + i + 1) + "] " + s.text)   
-.join("\n");   
-const pageSummaryText = state.segments   
-.slice(0, 25)   
-.map((s) => s.text)   
-.join(" ")   
-.slice(0, 3500);   
-  
-return {   
-fileName: state.fileName,   
-page: state.currentPage,   
-totalPages: state.totalPages,   
-segmentIndex: state.currentSegmentIndex,   
-activeSegment: currentSeg ? currentSeg.text : "",   
-activeLang: currentSeg ? currentSeg.langInfo : { name: "English", locale: "en-US", rtl: false },   
-surrounding,   
-pageText: pageSummaryText   
-};   
-}   
-  
-async function fetchDictionaryDefinitionObj(word) {   
-const clean = (word || "").replace(/[^a-zA-Z-]/g, "").trim().toLowerCase();   
-if (!clean) return null;   
-try {   
-const res = await fetch(   
-"https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(clean)   
-);   
-if (!res.ok) return null;   
-const data = await res.json();   
-const entry = data[0];   
-const meaning = entry && entry.meanings && entry.meanings[0];   
-const def = meaning && meaning.definitions && meaning.definitions[0];   
-return {   
-word: entry.word,   
-partOfSpeech: meaning ? meaning.partOfSpeech : "",   
-definition: def ? def.definition : "",   
-example: def && def.example ? def.example : ""   
-};   
-} catch (e) {   
-return null;   
-}   
-}   
-  
-function pickKeyWordFromText(text) {   
-const stopWords = new Set([   
-"the", "and", "that", "have", "for", "not", "with", "you", "this", "but",   
-"his", "from", "they", "will", "would", "there", "their", "what", "about",   
-"which", "when", "make", "like", "time", "just", "know", "take", "into",   
-"year", "your", "some", "could", "them", "than", "then", "now", "look",   
-"only", "come", "its", "over", "think", "also", "back", "after", "use",   
-"two", "how", "our", "work", "first", "well", "way", "even", "new", "want"   
-]);   
-const words = (text || "")   
-.split(/[\s.,;:!?()"'«»۔،؟]+/)   
-.map((w) => w.trim())   
-.filter((w) => w.length >= 4 && !stopWords.has(w.toLowerCase()));   
-words.sort((a, b) => b.length - a.length);   
-return words[0] || "";   
-}   
-  
-function extractRelevantSentences(question, fullText) {   
-const qTokens = (question || "")   
-.toLowerCase()   
-.split(/[\s.,;:!?()"'«»۔،؟]+/)   
-.filter((t) => t.length >= 3);   
-if (!qTokens.length || !state.segments.length) return [];   
-  
-const scored = state.segments.map((seg, idx) => {   
-const lower = seg.text.toLowerCase();   
-let score = 0;   
-qTokens.forEach((tok) => {   
-if (lower.includes(tok)) score += 1;   
-});   
-return { idx, text: seg.text, score };   
-});   
-  
-return scored   
-.filter((item) => item.score > 0)   
-.sort((a, b) => b.score - a.score)   
-.slice(0, 3);   
-}   
-  
-// Built-in intelligent fallback tutor (works without API key)   
-async function generateBuiltInTutorReply(userPrompt, actionType, ctx) {   
-const wantUrdu =   
-state.tutorLangMode === "ur" ||   
-state.tutorLangMode === "bilingual" ||   
-(state.tutorLangMode === "auto" &&   
-(detectLanguageInfo(userPrompt).locale.startsWith("ur") ||   
-ctx.activeLang.locale.startsWith("ur")));   
-  
-if (!ctx.activeSegment && !ctx.pageText) {   
-return wantUrdu   
-? "براہ کرم پہلے کوئی کتاب، PDF، تصویر یا متن لوڈ کریں تاکہ میں اس کی وضاحت کر سکوں اور آپ کے سوالات کے جواب دے سکوں۔"   
-: "Please load a book, PDF, image, or pasted text first so I can explain passages, define words, and answer questions from your reading material.";   
-}   
-  
-if (actionType === "define") {   
-const targetWord =   
-(userPrompt && userPrompt.replace(/^define\s+/i, "").trim()) ||   
-pickKeyWordFromText(ctx.activeSegment);   
-if (!targetWord) {   
-return wantUrdu   
-? "اس سطر میں تعریف کے لیے کوئی واضح لفظ نہیں ملا۔ کسی لفظ پر ڈبل کلک کریں یا نیچے لفظ لکھیں۔"   
-: "I couldn't find a specific word to define in this line. Double-click any word in the reader or type it below.";   
-}   
-const dict = await fetchDictionaryDefinitionObj(targetWord);   
-if (dict && dict.definition) {   
-const enReply =   
-'📖 "' + dict.word + '"' +   
-(dict.partOfSpeech ? " (" + dict.partOfSpeech + ")" : "") +   
-": " + dict.definition +   
-(dict.example ? '\nExample: "' + dict.example + '"' : "") +   
-'\nContext in your passage: "' + ctx.activeSegment + '"';   
-if (wantUrdu) {   
-return (   
-'📖 لفظ "' + dict.word + '" کا مطلب:\n' +   
-enReply +   
-"\n\nنوٹ: مکمل اردو تشریح کے لیے اوپر ⚙ API بٹن سے Gemini API Key شامل کریں۔"   
-);   
-}   
-return enReply;   
-}   
-return wantUrdu   
-? 'لفظ "' + targetWord + '" اس جملے میں استعمال ہوا ہے: "' + ctx.activeSegment + '"۔ آن لائن انگریزی لغت میں اس کا اندراج نہیں ملا۔'   
-: 'The word "' + targetWord + '" appears in this passage: "' + ctx.activeSegment + '". No external dictionary entry was found for this term.';   
-}   
-  
-if (actionType === "summary") {   
-const topSegments = state.segments.slice(0, 5).map((s, i) => (i + 1) + ". " + s.text);   
-const header = wantUrdu   
-? "📝 موجودہ صفحے کا خلاصہ (" + state.segments.length + " حصے، " + state.highlights.length + " نمایاں نکات):"   
-: "📝 Page Summary (" + state.segments.length + " segments, " + state.highlights.length + " highlights):";   
-return header + "\n\n" + topSegments.join("\n");   
-}   
-  
-if (actionType === "quiz") {   
-const keyWord = pickKeyWordFromText(ctx.activeSegment);   
-if (wantUrdu) {   
-return (   
-"❓ مشقی سوال (Active Passage پر مبنی):\n" +   
-'اس عبارت کا بنیادی مفہوم کیا ہے؟\n"' + ctx.activeSegment + '"\n\n' +   
-(keyWord ? 'اشارہ (Key Term): "' + keyWord + '" کے کردار پر غور کریں۔ اپنا جواب نیچے لکھیں!' : "اپنا جواب نیچے لکھیں تاکہ میں جانچ سکوں!")   
-);   
-}   
-return (   
-"❓ Practice Question (based on Segment #" + (ctx.segmentIndex + 1) + "):\n" +   
-'In your own words, what is the main idea of this passage?\n"' + ctx.activeSegment + '"\n\n' +   
-(keyWord ? 'Hint: Focus on the concept of "' + keyWord + '". Type your answer below!' : "Type your answer below and I will review it!")   
-);   
-}   
-  
-if (actionType === "simple" || actionType === "explain") {   
-const keyWord = pickKeyWordFromText(ctx.activeSegment);   
-const dict = keyWord ? await fetchDictionaryDefinitionObj(keyWord) : null;   
-if (wantUrdu) {   
-return (   
-"✨ سادہ وضاحت (حصہ #" + (ctx.segmentIndex + 1) + "):\n" +   
-'منتخب عبارت: "' + ctx.activeSegment + '"\n\n' +   
-"• زبان: " + ctx.activeLang.name + "\n" +   
-(keyWord ? '• اہم اصطلاح: "' + keyWord + '"' + (dict ? " — " + dict.definition : "") + "\n" : "") +   
-"• سیاق و سباق: یہ حصہ دستاویز کے صفحہ " + ctx.page + " پر موجود ہے اور اس سے پہلے اور بعد کے جملوں کے تسلسل کو واضح کرتا ہے۔"   
-);   
-}   
-return (   
-"✨ Passage Breakdown (Segment #" + (ctx.segmentIndex + 1) + "):\n" +   
-'Passage: "' + ctx.activeSegment + '"\n\n' +   
-"• Detected Language: " + ctx.activeLang.name + "\n" +   
-(keyWord   
-? '• Key Vocabulary: "' + keyWord + '"' + (dict ? " (" + dict.partOfSpeech + "): " + dict.definition : "") + "\n"   
-: "") +   
-"• Reading Tip: Listen to this segment with the Play button or ask a specific question about any phrase inside it."   
-);   
-}   
-  
-// Free-form Q&A against active reading content   
-const matches = extractRelevantSentences(userPrompt, ctx.pageText);   
-if (matches.length) {   
-const citations = matches.map((m) => "• [Segment #" + (m.idx + 1) + "] " + m.text).join("\n");   
-return wantUrdu   
-? "آپ کے سوال سے متعلق متن میں یہ حصے ملے ہیں:\n\n" + citations   
-: "Based on the active reading material, here are the most relevant passages answering your question:\n\n" + citations;   
-}   
-  
-return wantUrdu   
-? 'موجودہ فعال عبارت یہ ہے: "' + ctx.activeSegment + '"۔ براہ کرم اس عبارت کے کسی مخصوص لفظ یا نکتے کے بارے میں پوچھیں (یا تفصیلی AI جوابات کے لیے ⚙ API میں Gemini API Key درج کریں)۔'   
-: 'Current active passage: "' + ctx.activeSegment + '". Ask about a specific word or idea in this text (or add a Gemini API key under ⚙ API for full generative tutoring).';   
-}   
-  
-async function callGeminiTutorApi(userPrompt, actionType, ctx) {   
-const langInstruction =   
-state.tutorLangMode === "ur"   
-? "Respond clearly in natural Urdu (اردو)."   
-: state.tutorLangMode === "en"   
-? "Respond clearly in English."   
-: state.tutorLangMode === "bilingual"   
-? "Respond bilingually with clear English followed by natural Urdu (اردو) translation/explanation."   
-: "Respond in the same language as the user's question (or the passage language if a quick button was clicked).";   
-  
-const systemPrompt =   
-"You are an encouraging, accessible AI Reading Tutor built into a multi-language book, PDF, and image reader for students (including visually impaired learners using screen readers and TTS). " +   
-"Keep answers clear, structured, screen-reader friendly (avoid ASCII art or complex markdown tables), and grounded in the provided reading passage. " +   
-langInstruction;   
-  
-const userMessage =   
-"Document: " + ctx.fileName + " (Page " + ctx.page + "/" + ctx.totalPages + ")\n" +   
-"Active Segment (#" + (ctx.segmentIndex + 1) + "): " + ctx.activeSegment + "\n" +   
-"Surrounding Context:\n" + ctx.surrounding + "\n\n" +   
-"Student Request (" + actionType + "): " + userPrompt;   
-  
-const response = await fetch(   
-"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +   
-encodeURIComponent(state.tutorApiKey),   
-{   
-method: "POST",   
-headers: { "Content-Type": "application/json" },   
-body: JSON.stringify({   
-systemInstruction: { parts: [{ text: systemPrompt }] },   
-contents: [{ role: "user", parts: [{ text: userMessage }] }]   
-})   
-}   
-);   
-  
-if (!response.ok) {   
-throw new Error("Gemini API returned HTTP " + response.status);   
-}   
-const data = await response.json();   
-const replyText =   
-data &&   
-data.candidates &&   
-data.candidates[0] &&   
-data.candidates[0].content &&   
-data.candidates[0].content.parts &&   
-data.candidates[0].content.parts.map((p) => p.text || "").join("").trim();   
-  
-if (!replyText) {   
-throw new Error("Empty response from Gemini API");   
-}   
-return replyText;   
-}   
-  
-async function handleTutorQuery(userPrompt, actionType = "qa", autoSpeak = false) {   
-const ctx = getActiveReadingContext();   
-appendTutorMessage("user", userPrompt, false);   
-const thinkingNode = appendTutorMessage("ai", "Thinking...", false);   
-  
-try {   
-let reply = "";   
-if (state.tutorApiKey) {   
-try {   
-reply = await callGeminiTutorApi(userPrompt, actionType, ctx);   
-} catch (apiErr) {   
-const fallback = await generateBuiltInTutorReply(userPrompt, actionType, ctx);   
-reply = fallback + "\n\n(Note: Live API fallback triggered — " + apiErr.message + ")";   
-}   
-} else {   
-reply = await generateBuiltInTutorReply(userPrompt, actionType, ctx);   
-}   
-  
-thinkingNode.remove();   
-appendTutorMessage("ai", reply, autoSpeak);   
-} catch (err) {   
-thinkingNode.remove();   
-appendTutorMessage("ai", "Tutor error: " + err.message, false);   
-}   
-}   
-  
-function runTutorAction(actionType) {   
-const prompts = {   
-explain: "Explain this active passage clearly.",   
-simple: "Rewrite and explain this passage in very simple words.",   
-define: "Define the key difficult word in this passage.",   
-summary: "Summarize the key points of this page.",   
-quiz: "Ask me a quick comprehension question about this passage."   
-};   
-const promptText = prompts[actionType] || "Explain this passage.";   
-handleTutorQuery(promptText, actionType, false);   
-}   
-  
-document.querySelectorAll("[data-tutor-action]").forEach((btn) => {   
-btn.addEventListener("click", () => {   
-const action = btn.getAttribute("data-tutor-action");   
-runTutorAction(action);   
-});   
-});   
-  
-el.tutorAskBtn.addEventListener("click", () => {   
-const q = el.tutorInput.value.trim();   
-if (!q) return;   
-el.tutorInput.value = "";   
-handleTutorQuery(q, "qa", false);   
-});   
-  
-el.tutorInput.addEventListener("keydown", (e) => {   
-if (e.key === "Enter") {   
-const q = el.tutorInput.value.trim();   
-if (!q) return;   
-el.tutorInput.value = "";   
-handleTutorQuery(q, "qa", false);   
-}   
-});   
-  
-// Smart Bookmarks & JSON Export   
-function saveBookmarksToStorage() {   
-localStorage.setItem("hamza_smart_bookmarks_v1", JSON.stringify(state.bookmarks));   
-renderBookmarks();   
-}   
-  
-function addSmartBookmark() {   
-if (!state.segments.length) {   
-setStatus("Load content before adding a bookmark.");   
-return;   
-}   
-const seg = state.segments[state.currentSegmentIndex];   
-const bm = {   
-id: Date.now(),   
-fileName: state.fileName,   
-page: state.currentPage,   
-segmentIndex: state.currentSegmentIndex,   
-snippet: seg.text.slice(0, 90) + (seg.text.length > 90 ? "..." : ""),   
-createdAt: new Date().toISOString()   
-};   
-state.bookmarks.unshift(bm);   
-saveBookmarksToStorage();   
-setStatus("Bookmarked Page " + bm.page + ", Segment " + (bm.segmentIndex + 1) + ".");   
-}   
-  
-function renderBookmarks() {   
-el.bmCount.textContent = String(state.bookmarks.length);   
-if (!state.bookmarks.length) {   
-el.bookmarksList.innerHTML =   
-'<div class="list-item"><span style="color: var(--text-muted);">No bookmarks saved yet.</span></div>';   
-return;   
-}   
-  
-el.bookmarksList.innerHTML = state.bookmarks   
-.map(   
-(bm) =>   
-'<div class="list-item">' +   
-'<div class="list-item-text" data-bm-id="' + bm.id + '">' +   
-'<span class="badge">P.' + bm.page + " #" + (bm.segmentIndex + 1) + "</span>" +   
-escapeHtml(bm.snippet) +   
-"</div>" +   
-'<button type="button" class="danger" data-bm-del="' + bm.id + '" aria-label="Delete bookmark">✕</button>' +   
-"</div>"   
-)   
-.join("");   
-  
-el.bookmarksList.querySelectorAll("[data-bm-id]").forEach((node) => {   
-node.addEventListener("click", async () => {   
-const id = Number(node.getAttribute("data-bm-id"));   
-const bm = state.bookmarks.find((item) => item.id === id);   
-if (!bm) return;   
-if (state.fileType === "pdf" && state.pdfDoc && bm.page !== state.currentPage) {   
-await loadPdfPage(bm.page);   
-}   
-jumpToSegment(bm.segmentIndex, true);   
-});   
-});   
-  
-el.bookmarksList.querySelectorAll("[data-bm-del]").forEach((btn) => {   
-btn.addEventListener("click", () => {   
-const id = Number(btn.getAttribute("data-bm-del"));   
-state.bookmarks = state.bookmarks.filter((item) => item.id !== id);   
-saveBookmarksToStorage();   
-});   
-});   
-}   
-  
-el.addBookmarkBtn.addEventListener("click", addSmartBookmark);   
-  
-el.exportJsonBtn.addEventListener("click", () => {   
-const blob = new Blob([JSON.stringify(state.bookmarks, null, 2)], {   
-type: "application/json"   
-});   
-const url = URL.createObjectURL(blob);   
-const a = document.createElement("a");   a.href = url;   
-a.download = "smart-bookmarks.json";   
-a.click();   
-URL.revokeObjectURL(url);   
-setStatus("Exported " + state.bookmarks.length + " bookmarks to smart-bookmarks.json.");   
-});   
-  
-// Quick Dictionary (Search Input + Double-Click on Reader Text + AI Tutor Link)   
-async function lookupDictionary(rawWord) {   
-const word = (rawWord || "").replace(/[^a-zA-Z-]/g, "").trim().toLowerCase();   
-if (!word) return;   
-el.dictInput.value = word;   
-el.dictResult.textContent = 'Looking up "' + word + '"...';   
-  
-const dict = await fetchDictionaryDefinitionObj(word);   
-if (dict && dict.definition) {   
-el.dictResult.innerHTML =   
-"<strong>" + escapeHtml(dict.word) + "</strong>" +   
-(dict.partOfSpeech ? " <em>(" + escapeHtml(dict.partOfSpeech) + ")</em>" : "") +   
-": " + escapeHtml(dict.definition) +   
-'<div style="margin-top:6px;"><button type="button" id="dictAskTutorBtn" class="chip">🎓 Explain in Context with AI Tutor</button></div>';   
-const askBtn = document.getElementById("dictAskTutorBtn");   
-if (askBtn) {   
-askBtn.addEventListener("click", () => {   
-handleTutorQuery('Define and explain "' + word + '" in the context of this passage.', "define", false);   
-});   
-}   
-} else {   
-el.dictResult.innerHTML =   
-'No English dictionary entry found for "' + escapeHtml(word) + '". ' +   
-'<button type="button" id="dictAskTutorBtn" class="chip">🎓 Ask AI Tutor Instead</button>';   
-const askBtn = document.getElementById("dictAskTutorBtn");   
-if (askBtn) {   
-askBtn.addEventListener("click", () => {   
-handleTutorQuery('Explain the meaning of "' + (rawWord || word) + '" in this passage.', "define", false);   
-});   
-}   
-}   
-}   
-  
-el.dictSearchBtn.addEventListener("click", () => lookupDictionary(el.dictInput.value));   
-el.dictInput.addEventListener("keydown", (e) => {   
-if (e.key === "Enter") lookupDictionary(el.dictInput.value);   
-});   
-  
-el.readerView.addEventListener("dblclick", () => {   
-const sel = window.getSelection();   
-const selectedText = sel ? sel.toString().trim() : "";   
-if (selectedText) {   
-const firstToken = selectedText.split(/\s+/)[0];   
-lookupDictionary(firstToken);   
-}   
-});   
-  
-// Download Audio (WAV) Generator for Loaded Text   
-function generateWavBlobFromText(text) {   
-const sampleRate = 16000;   
-const clean = text.slice(0, 1200);   
-const charDuration = 0.045;   
-const totalSamples = Math.max(sampleRate, Math.floor(clean.length * charDuration * sampleRate));   
-const buffer = new ArrayBuffer(44 + totalSamples * 2);   
-const view = new DataView(buffer);   
-  
-function writeStr(offset, s) {   
-for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));   
-}   
-  
-writeStr(0, "RIFF");   
-view.setUint32(4, 36 + totalSamples * 2, true);   
-writeStr(8, "WAVE");   
-writeStr(12, "fmt ");   
-view.setUint32(16, 16, true);   
-view.setUint16(20, 1, true);   
-view.setUint16(22, 1, true);   
-view.setUint32(24, sampleRate, true);   
-view.setUint32(28, sampleRate * 2, true);   
-view.setUint16(32, 2, true);   
-view.setUint16(34, 16, true);   
-writeStr(36, "data");   
-view.setUint32(40, totalSamples * 2, true);   
-  
-const samplesPerChar = Math.floor(sampleRate * charDuration);   
-let sampleIdx = 0;   
-for (let i = 0; i < clean.length && sampleIdx < totalSamples; i++) {   
-const code = clean.charCodeAt(i);   
-const isSpace = /\s/.test(clean[i]);   
-const freq = isSpace ? 0 : 240 + (code % 48) * 11;   
-for (let s = 0; s < samplesPerChar && sampleIdx < totalSamples; s++, sampleIdx++) {   
-const env = Math.sin((Math.PI * s) / samplesPerChar);   
-const val = freq ? Math.sin((2 * Math.PI * freq * s) / sampleRate) * env * 0.25 : 0;   
-view.setInt16(44 + sampleIdx * 2, Math.max(-1, Math.min(1, val)) * 32767, true);   
-}   
-}   
-return new Blob([buffer], { type: "audio/wav" });   
-}   
-  
-el.downloadWavBtn.addEventListener("click", () => {   
-if (!state.segments.length) {   
-setStatus("Load content before downloading WAV audio.");   
-return;   
-}   
-const fullText = state.segments.map((s) => s.text).join(" ");   
-const wavBlob = generateWavBlobFromText(fullText);   
-const url = URL.createObjectURL(wavBlob);   
-const a = document.createElement("a");   
-a.href = url;   
-a.download = (state.fileName.replace(/\.[^.]+$/, "") || "reader-audio") + ".wav";   
-a.click(); URL.revokeObjectURL(url);   
-setStatus("WAV audio file downloaded.");   
-});   
-  
-// Initial render   
-renderBookmarks();  
- renderHighlights();  
- updatePageControls();  
- updateTutorContextBanner();  
- if ("speechSynthesis" in window) {  
- populateVoices();  
- }  
- </script>  
-</body>  
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accessible Multi-Format Reader, Highlight Scanner &amp; AI Tutor</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-text: #ffffff;
+      --accent: #7c3aed;
+      --accent-soft: #ede9fe;
+      --hl-yellow: #fef08a;
+      --hl-green: #bbf7d0;
+      --hl-blue: #bfdbfe;
+      --hl-pink: #fbcfe8;
+      --active-seg: #dbeafe;
+      --active-border: #2563eb;
+      --danger: #dc2626;
+      --focus-ring: #f59e0b;
+      --font-scale: 1;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #334155;
+      --text: #f8fafc;
+      --text-muted: #cbd5e1;
+      --border: #475569;
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+      --primary-text: #0f172a;
+      --accent: #a78bfa;
+      --accent-soft: #2e1065;
+      --hl-yellow: #854d0e;
+      --hl-green: #166534;
+      --hl-blue: #1e40af;
+      --hl-pink: #9d174d;
+      --active-seg: #1e3a8a;
+      --active-border: #60a5fa;
+      --danger: #ef4444;
+      --focus-ring: #fbbf24;
+    }
+
+    [data-theme="high-contrast"] {
+      --bg: #000000;
+      --surface: #000000;
+      --surface-alt: #111111;
+      --text: #ffffff;
+      --text-muted: #ffff00;
+      --border: #ffffff;
+      --primary: #ffff00;
+      --primary-hover: #ffd700;
+      --primary-text: #000000;
+      --accent: #00ffff;
+      --accent-soft: #111111;
+      --hl-yellow: #ffff00;
+      --hl-green: #00ff00;
+      --hl-blue: #00ffff;
+      --hl-pink: #ff00ff;
+      --active-seg: #222222;
+      --active-border: #ffff00;
+      --danger: #ff4444;
+      --focus-ring: #00ffff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Nastaliq Urdu", "Noto Sans Arabic", "Noto Sans Devanagari", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.6;
+    }
+
+    *:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px;
+      background: var(--primary); color: var(--primary-text);
+      padding: 8px 14px; border-radius: 6px; z-index: 200;
+      font-weight: 700; text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+
+    /* Single-line condensed top bar */
+    header.top-bar {
+      background: var(--surface);
+      border-bottom: 2px solid var(--border);
+      padding: 8px 16px;
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .top-bar-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top-bar-subtitle {
+      font-size: 0.82rem;
+      font-weight: 400;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (max-width: 720px) {
+      .top-bar-subtitle { display: none; }
+    }
+
+    .top-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    /* More Options Three-Dot Dropdown */
+    .more-menu-wrap { position: relative; display: inline-block; }
+
+    .more-dots-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .more-dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 310px;
+      max-width: 92vw;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+      z-index: 150;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .more-dropdown[hidden] { display: none !important; }
+
+    .menu-section {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .menu-section:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .menu-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .menu-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .menu-row button { font-size: 0.82rem; padding: 6px 10px; flex: 1; }
+
+    .layout {
+      flex: 1;
+      max-width: 1320px;
+      width: 100%;
+      margin: 14px auto;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: 1fr 390px;
+      gap: 16px;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card h2, .card h3 { font-size: 1.04rem; margin-bottom: 8px; }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    button, select, input[type="text"], input[type="password"], input[type="file"] {
+      font-family: inherit;
+      font-size: 0.9rem;
+      border-radius: 8px;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    button {
+      background: var(--primary);
+      color: var(--primary-text);
+      border: 1px solid var(--primary);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button.secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+    button.accent { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+    [data-theme="high-contrast"] button.accent { color: #000000; }
+    button.danger { background: var(--danger); color: #ffffff; border-color: var(--danger); }
+
+    button.chip {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.chip:hover:not(:disabled) { background: var(--accent); color: #ffffff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    textarea {
+      width: 100%;
+      min-height: 92px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.95rem;
+      line-height: 1.55;
+      resize: vertical;
+    }
+
+    .status-bar {
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border-left: 4px solid var(--primary);
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+    }
+
+    /* Continuous Natural Page Reader */
+    .reader-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      min-height: 300px;
+      max-height: 560px;
+      overflow-y: auto;
+      background: var(--surface);
+      font-size: calc(1.1rem * var(--font-scale));
+      line-height: 1.95;
+    }
+
+    .reader-page-flow {
+      display: block;
+      word-wrap: break-word;
+    }
+
+    .reader-page-flow[dir="rtl"] {
+      text-align: right;
+      font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Noto Sans Arabic", system-ui, sans-serif;
+      line-height: 2.25;
+    }
+
+    .flow-para {
+      display: block;
+      margin-bottom: 0.85em;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .flow-para:hover { background: var(--surface-alt); }
+    .flow-para.active-para {
+      background: var(--active-seg);
+      border-left: 3px solid var(--active-border);
+    }
+    .reader-page-flow[dir="rtl"] .flow-para.active-para {
+      border-left: none;
+      border-right: 3px solid var(--active-border);
+    }
+
+    .hl-mark { padding: 2px 5px; border-radius: 4px; font-weight: 600; }
+    .hl-yellow { background: var(--hl-yellow); color: #000000; }
+    .hl-green { background: var(--hl-green); color: #000000; }
+    .hl-blue { background: var(--hl-blue); color: #000000; }
+    .hl-pink { background: var(--hl-pink); color: #000000; }
+    [data-theme="high-contrast"] .hl-mark { color: #000000 !important; border: 1px solid #ffffff; }
+
+    .sidebar-list {
+      max-height: 185px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+    }
+
+    .list-item {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .list-item-text { flex: 1; cursor: pointer; }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      margin-right: 4px;
+      font-weight: 700;
+    }
+
+    .dict-result {
+      margin-top: 8px;
+      padding: 9px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    /* AI Tutor Panel */
+    .tutor-card { border: 2px solid var(--accent); }
+    .tutor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tutor-context-box {
+      font-size: 0.8rem;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .tutor-chat-log {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 9px;
+    }
+
+    .tutor-msg {
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .tutor-msg.user { background: var(--primary); color: var(--primary-text); align-self: flex-end; max-width: 88%; }
+    .tutor-msg.ai { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); align-self: stretch; }
+    .tutor-msg-actions { display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end; }
+    .tutor-msg-actions button { font-size: 0.74rem; padding: 3px 8px; }
+
+    .tutor-settings-drawer {
+      padding: 9px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+    }
+
+    .mic-btn.recording {
+      background: var(--danger) !important;
+      color: #ffffff !important;
+      border-color: var(--danger) !important;
+      animation: pulseMic 1.1s infinite;
+    }
+
+    @keyframes pulseMic {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .auto-speak-active {
+      background: var(--accent) !important;
+      color: #ffffff !important;
+      border-color: var(--accent) !important;
+    }
+
+    footer {
+      text-align: center;
+      padding: 14px;
+      background: var(--surface);
+      border-top: 2px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <a href="#readerView" class="skip-link">Skip to Main Reader</a>
+
+  <!-- Single-Line Condensed Header -->
+  <header class="top-bar">
+    <div class="top-bar-title">
+      <span>📖 Accessible Multi-Language Reader</span>
+      <span class="top-bar-subtitle">— PDF, DOCX, Image OCR, Continuous TTS &amp; Voice AI Tutor</span>
+    </div>
+    <div class="top-bar-actions">
+      <button type="button" id="quickThemeBtn" class="secondary" style="padding: 6px 10px; font-size: 0.82rem;" aria-label="Cycle color theme">🌓 Theme</button>
+      <div class="more-menu-wrap">
+        <button type="button" id="moreOptionsBtn" class="more-dots-btn" aria-haspopup="true" aria-expanded="false" aria-controls="moreOptionsMenu" aria-label="More Options">⋮ More</button>
+        <div id="moreOptionsMenu" class="more-dropdown" role="menu" hidden>
+          <div class="menu-section">
+            <span class="menu-label">Appearance &amp; Text Size</span>
+            <div class="menu-row">
+              <button type="button" class="secondary" data-theme-btn="light">☀️ Light</button>
+              <button type="button" class="secondary" data-theme-btn="dark">🌙 Dark</button>
+              <button type="button" class="secondary" data-theme-btn="high-contrast">👁️ Contrast</button>
+            </div>
+            <div class="menu-row">
+              <button type="button" id="fontDecBtn" class="secondary">A- Smaller</button>
+              <button type="button" id="fontResetBtn" class="secondary">100%</button>
+              <button type="button" id="fontIncBtn" class="secondary">A+ Larger</button>
+            </div>
+          </div>
+
+          <div class="menu-section">
+            <span class="menu-label">OCR Script &amp; Sample</span>
+            <select id="ocrLangSelect" aria-label="OCR language script pack" style="width: 100%; font-size: 0.82rem;">
+              <option value="auto" selected>Auto OCR (Urdu + English + Arabic)</option>
+              <option value="urd+eng">Urdu + English (Fast Accurate)</option>
+              <option value="urd">Urdu Only (اردو)</option>
+              <option value="eng">English Only (Fastest)</option>
+              <option value="ara+eng">Arabic + English</option>
+              <option value="hin+eng">Hindi + English</option>
+              <option value="pan+eng">Punjabi + English</option>
+              <option value="fas+eng">Persian + English</option>
+              <option value="chi_sim+eng">Chinese + English</option>
+              <option value="jpn+eng">Japanese + English</option>
+              <option value="kor+eng">Korean + English</option>
+              <option value="rus+eng">Russian + English</option>
+              <option value="spa+fra+deu+eng">European (ES/FR/DE/EN)</option>
+            </select>
+            <div class="menu-row">
+              <button type="button" id="rescanBtn" class="secondary">🖍️ Rescan Highlights</button>
+              <button type="button" id="loadSampleBtn" class="secondary">📚 Sample Lesson</button>
+            </div>
+          </div>
+
+          <div class="menu-section">
+            <span class="menu-label">Hands-Free &amp; Exports</span>
+            <div class="menu-row">
+              <button type="button" id="voiceCmdBtn" class="secondary">🎙️ Voice Cmds: Off</button>
+              <button type="button" id="downloadWavBtn" class="secondary">⬇ Audio (WAV)</button>
+            </div>
+            <div class="menu-row">
+              <button type="button" id="exportJsonBtn" class="secondary">💾 Export Bookmarks</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Primary Reader Column -->
+    <section aria-label="Document Reader and Playback">
+      <div class="card">
+        <p style="font-size: 0.86rem; color: var(--text-muted); margin-bottom: 8px;">
+          Upload <strong>PDF, DOCX, TXT, MD, HTML, or Scanned Images</strong> (with automatic Urdu/multi-language OCR &amp; highlight detection) or paste text below.
+        </p>
+        <div class="row">
+          <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.markdown,.html,.htm,image/*" aria-label="Upload document or image" style="flex: 1; min-width: 210px;" />
+          <button type="button" id="loadPasteBtn" class="secondary">📥 Load Pasted Text</button>
+        </div>
+        <textarea id="pasteInput" dir="auto" placeholder="Paste text in Urdu, English, or any language here (wrap highlights with ==double equals==)..."></textarea>
+      </div>
+
+      <div class="card">
+        <div id="statusBar" class="status-bar" role="status" aria-live="polite">
+          Ready. Upload a file or paste text to begin continuous reading.
+        </div>
+
+        <!-- Primary Playback & Speed Controls -->
+        <div class="row" role="group" aria-label="Playback Controls">
+          <button type="button" id="playBtn" aria-label="Play whole page">▶ Play Page</button>
+          <button type="button" id="pauseBtn" class="secondary" aria-label="Pause">⏸ Pause</button>
+          <button type="button" id="stopBtn" class="secondary" aria-label="Stop">⏹ Stop</button>
+          <button type="button" id="back10Btn" class="secondary" aria-label="Rewind 10 seconds">⏪ -10s</button>
+          <button type="button" id="fwd10Btn" class="secondary" aria-label="Forward 10 seconds">⏩ +10s</button>
+          <label for="rateSelect" style="font-size: 0.86rem; font-weight: 600;">Speed:</label>
+          <select id="rateSelect" aria-label="Playback speed">
+            <option value="0.5">0.5x</option>
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="1.75">1.75x</option>
+            <option value="2">2.0x</option>
+          </select>
+        </div>
+
+        <!-- Language, Voice & Page Navigation -->
+        <div class="row" role="group" aria-label="Language and Page Controls">
+          <label for="ttsLangSelect" style="font-size: 0.86rem; font-weight: 600;">Language:</label>
+          <select id="ttsLangSelect" aria-label="Text-to-speech language">
+            <option value="auto" selected>Auto-Detect (Strict Script Lock)</option>
+            <option value="ur-PK">Urdu (اردو - ur-PK)</option>
+            <option value="en-US">English (en-US)</option>
+            <option value="ar-SA">Arabic (العربية - ar-SA)</option>
+            <option value="hi-IN">Hindi (हिन्दी - hi-IN)</option>
+            <option value="pa-IN">Punjabi (ਪੰਜਾਬੀ - pa-IN)</option>
+            <option value="fa-IR">Persian (فارسی - fa-IR)</option>
+            <option value="es-ES">Spanish (Español - es-ES)</option>
+            <option value="fr-FR">French (Français - fr-FR)</option>
+            <option value="de-DE">German (Deutsch - de-DE)</option>
+            <option value="zh-CN">Chinese (中文 - zh-CN)</option>
+            <option value="ja-JP">Japanese (日本語 - ja-JP)</option>
+            <option value="ko-KR">Korean (한국어 - ko-KR)</option>
+            <option value="ru-RU">Russian (Русский - ru-RU)</option>
+            <option value="tr-TR">Turkish (Türkçe - tr-TR)</option>
+          </select>
+
+          <label for="voiceSelect" style="font-size: 0.86rem; font-weight: 600;">Voice:</label>
+          <select id="voiceSelect" aria-label="Preferred TTS voice" style="max-width: 210px;">
+            <option value="auto" selected>Auto Best Matching Voice</option>
+          </select>
+
+          <button type="button" id="prevPageBtn" class="secondary" disabled>◀ Prev</button>
+          <span id="pageIndicator" style="font-size: 0.86rem; font-weight: 700;">Page 1 / 1</span>
+          <button type="button" id="nextPageBtn" class="secondary" disabled>Next ▶</button>
+        </div>
+
+        <div id="readerView" class="reader-box" tabindex="0" aria-label="Continuous document page reader">
+          <p style="color: var(--text-muted);">
+            Your full page text will appear here as a clean, natural continuous page. Press <strong>Play Page</strong> (or <strong>Space</strong>) to read continuously, click any paragraph to start from there, or double-click any word for Dictionary &amp; AI Tutor.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Voice AI Tutor, Highlights, Bookmarks & Dictionary -->
+    <aside aria-label="AI Tutor, Highlights, Bookmarks, and Dictionary">
+      <div class="card tutor-card" aria-label="AI Tutor Assistant">
+        <div class="tutor-header">
+          <h3 style="margin-bottom: 0;">🎓 AI Reading Tutor</h3>
+          <div style="display: flex; gap: 5px; align-items: center;">
+            <button type="button" id="tutorAutoSpeakBtn" class="secondary" style="font-size: 0.76rem; padding: 4px 8px;" aria-pressed="true" title="Automatically speak AI Tutor replies aloud">🔊 Auto-Speak: On</button>
+            <button type="button" id="tutorSettingsToggle" class="secondary" style="font-size: 0.76rem; padding: 4px 8px;" aria-expanded="false" aria-controls="tutorSettingsDrawer">⚙ API</button>
+            <button type="button" id="tutorClearBtn" class="secondary" style="font-size: 0.76rem; padding: 4px 8px;">Clear</button>
+          </div>
+        </div>
+
+        <div id="tutorSettingsDrawer" class="tutor-settings-drawer" hidden>
+          <p style="margin-bottom: 5px; font-weight: 600;">Optional Gemini API Key (Live Cloud AI)</p>
+          <div class="row" style="margin-bottom: 6px;">
+            <input type="password" id="tutorApiKeyInput" placeholder="AIzaSy... (stored locally)" style="flex: 1; font-size: 0.8rem; padding: 5px 8px;" aria-label="Gemini API Key" />
+            <button type="button" id="tutorSaveKeyBtn" style="font-size: 0.78rem; padding: 5px 9px;">Save</button>
+          </div>
+          <div class="row" style="margin-bottom: 0;">
+            <label for="tutorLangMode" style="font-size: 0.78rem; font-weight: 600;">Reply Language:</label>
+            <select id="tutorLangMode" style="font-size: 0.78rem; padding: 4px 7px; flex: 1;">
+              <option value="auto" selected>Match Question / Passage</option>
+              <option value="ur">Urdu (اردو)</option>
+              <option value="en">English</option>
+              <option value="bilingual">Bilingual (Urdu + English)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="tutorActiveContext" class="tutor-context-box" aria-live="polite">
+          <strong>Active Page:</strong> None loaded yet. Load a document or paste text to begin.
+        </div>
+
+        <div class="row" role="group" aria-label="Quick AI Tutor Actions" style="margin-bottom: 8px;">
+          <button type="button" class="chip" data-tutor-action="explain">✨ Explain</button>
+          <button type="button" class="chip" data-tutor-action="simple">🧩 Simple Words</button>
+          <button type="button" class="chip" data-tutor-action="define">📖 Define Word</button>
+          <button type="button" class="chip" data-tutor-action="summary">📝 Summarize</button>
+          <button type="button" class="chip" data-tutor-action="quiz">❓ Quiz Me</button>
+        </div>
+
+        <div id="tutorChatLog" class="tutor-chat-log" role="log" aria-live="polite" aria-label="AI Tutor conversation">
+          <div class="tutor-msg ai" dir="auto">
+            Assalam-o-Alaikum! I am your Voice AI Reading Tutor. Ask me anything by typing or tapping the 🎤 Mic button—I can explain passages, define words, summarize pages, and speak replies aloud in Urdu or English.
+          </div>
+        </div>
+
+        <div class="row" style="margin-bottom: 0; flex-wrap: nowrap;">
+          <button type="button" id="tutorMicBtn" class="secondary mic-btn" style="padding: 7px 10px; flex-shrink: 0;" aria-label="Speak question to AI Tutor" title="Speak your question via microphone">🎤</button>
+          <input type="text" id="tutorInput" dir="auto" placeholder="Ask or tap 🎤 to speak..." style="flex: 1; min-width: 0;" aria-label="Ask AI Tutor a question" />
+          <button type="button" id="tutorAskBtn" class="accent" style="flex-shrink: 0;">Ask</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Detected Highlights (<span id="hlCount">0</span>)</h3>
+        <div id="highlightsList" class="sidebar-list">
+          <div class="list-item"><span style="color: var(--text-muted);">No highlights detected yet.</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <h3 style="margin-bottom: 0;">Smart Bookmarks (<span id="bmCount">0</span>)</h3>
+          <button type="button" id="addBookmarkBtn" style="font-size: 0.78rem; padding: 4px 9px;">+ Bookmark</button>
+        </div>
+        <div id="bookmarksList" class="sidebar-list">
+          <div class="list-item"><span style="color: var(--text-muted);">No bookmarks saved yet.</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Quick Dictionary</h3>
+        <div class="row">
+          <input type="text" id="dictInput" dir="auto" placeholder="Word or double-click text..." style="flex: 1;" aria-label="Dictionary word search" />
+          <button type="button" id="dictSearchBtn">Lookup</button>
+        </div>
+        <div id="dictResult" class="dict-result" aria-live="polite">
+          Type a word above or double-click any word in the reader for its definition.
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    Created by Muhammad Hamza
+  </footer>
+
+  <canvas id="ocrCanvas" style="display:none;"></canvas>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    // =========================================================================
+    // Strict Multi-Language Script Detection & Urdu Voice Isolation Engine
+    // =========================================================================
+    const UNICODE_SCRIPT_RULES = [
+      {
+        name: "Urdu",
+        locale: "ur-PK",
+        fallbackLocales: ["ur-IN", "ur"],
+        rtl: true,
+        regex: /[ٹپچڈڑژکگںھہۂۃیےۓ]/g,
+        weight: 5
+      },
+      {
+        name: "Persian",
+        locale: "fa-IR",
+        fallbackLocales: ["fa"],
+        rtl: true,
+        regex: /[پچژگکی]/g,
+        weight: 2.5
+      },
+      {
+        name: "Arabic",
+        locale: "ar-SA",
+        fallbackLocales: ["ar-EG", "ar-AE", "ar"],
+        rtl: true,
+        regex: /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/g,
+        weight: 1.2
+      },
+      {
+        name: "Hindi (Devanagari)",
+        locale: "hi-IN",
+        fallbackLocales: ["hi"],
+        rtl: false,
+        regex: /[ऀ-ॿ]/g,
+        weight: 1.6
+      },
+      {
+        name: "Punjabi (Gurmukhi)",
+        locale: "pa-IN",
+        fallbackLocales: ["pa"],
+        rtl: false,
+        regex: /[਀-੿]/g,
+        weight: 1.6
+      },
+      {
+        name: "Bengali",
+        locale: "bn-BD",
+        fallbackLocales: ["bn-IN", "bn"],
+        rtl: false,
+        regex: /[ঀ-৿]/g,
+        weight: 1.6
+      },
+      {
+        name: "Chinese",
+        locale: "zh-CN",
+        fallbackLocales: ["zh-TW", "zh"],
+        rtl: false,
+        regex: /[一-鿿]/g,
+        weight: 1.5
+      },
+      {
+        name: "Japanese",
+        locale: "ja-JP",
+        fallbackLocales: ["ja"],
+        rtl: false,
+        regex: /[぀-ゟ゠-ヿ]/g,
+        weight: 2.2
+      },
+      {
+        name: "Korean",
+        locale: "ko-KR",
+        fallbackLocales: ["ko"],
+        rtl: false,
+        regex: /[가-힯]/g,
+        weight: 1.8
+      },
+      {
+        name: "Russian (Cyrillic)",
+        locale: "ru-RU",
+        fallbackLocales: ["ru"],
+        rtl: false,
+        regex: /[Ѐ-ӿ]/g,
+        weight: 1.6
+      },
+      {
+        name: "European Latin",
+        locale: "es-ES",
+        fallbackLocales: ["fr-FR", "de-DE", "tr-TR", "en-US"],
+        rtl: false,
+        regex: /[À-ɏ]/g,
+        weight: 1.1
+      },
+      {
+        name: "English",
+        locale: "en-US",
+        fallbackLocales: ["en-GB", "en"],
+        rtl: false,
+        regex: /[A-Za-z]/g,
+        weight: 1.0
+      }
+    ];
+
+    function refineLatinLanguage(text) {
+      const lower = " " + text.toLowerCase() + " ";
+      const cues = [
+        { locale: "tr-TR", name: "Turkish", regex: /[ğüşöçıİ]|(ve|bir|bu|için|ile|olan|ama|çok)/g },
+        { locale: "es-ES", name: "Spanish", regex: /[ñ¿¡]|(el|la|los|las|que|por|para|con|una|del)/g },
+        { locale: "fr-FR", name: "French", regex: /[œç]|(le|la|les|des|est|dans|pour|avec|sur|une)/g },
+        { locale: "de-DE", name: "German", regex: /[ß]|(der|die|das|und|ist|nicht|mit|auf|für|ein)/g }
+      ];
+      let best = { locale: "en-US", name: "English", score: 0 };
+      for (const cue of cues) {
+        const matches = lower.match(cue.regex);
+        const count = matches ? matches.length : 0;
+        if (count > best.score && count >= 2) {
+          best = { locale: cue.locale, name: cue.name, score: count };
+        }
+      }
+      return best;
+    }
+
+    function refineArabicScriptLanguage(text) {
+      // Strictly distinguish Urdu from Arabic and Persian without cross-fallback
+      const urduChars = (text.match(/[ٹپچڈڑژکگںھہۂۃیےۓ]/g) || []).length;
+      const urduWords = (text.match(/(?:^|s)(کے|کی|کا|کو|میں|سے|ہے|ہیں|اور|نے|پر|اس|یہ|تھا|تھی|تھے|ہو|کر|گیا|گئی|رہا|رہی|والا|والی|لیے|ساتھ|بعد|پہلے|جب|تب|اگر|مگر|لیکن|کیونکہ|بھی|نہیں|جی|ہاں)(?=s|$|[۔،؟!])/g) || []).length;
+      const persianWords = (text.match(/(?:^|s)(است|را|در|به|از|که|این|با|برای|شود|می‌شود|های)(?=s|$)/g) || []).length;
+      const arabicWords = (text.match(/(?:^|s)(في|من|على|إلى|أن|هذا|هذه|التي|الذي|مع|كان|عن|ما|لا|قد|ثم)(?=s|$)/g) || []).length;
+
+      // Any Urdu-specific letter or Urdu function word locks strictly to Urdu (ur-PK / ur-IN / ur)
+      if (urduChars > 0 || (urduWords > 0 && urduWords >= persianWords && urduWords >= arabicWords)) {
+        return { name: "Urdu", locale: "ur-PK", fallbackLocales: ["ur-IN", "ur"], rtl: true, strictLocale: true };
+      }
+      if (persianWords > arabicWords && persianWords > 0) {
+        return { name: "Persian", locale: "fa-IR", fallbackLocales: ["fa"], rtl: true, strictLocale: true };
+      }
+      // If Arabic script is present with no strong Arabic words, check if file name hints Urdu
+      if (/urdu|اردو/i.test(state.fileName || "") && arabicWords === 0) {
+        return { name: "Urdu", locale: "ur-PK", fallbackLocales: ["ur-IN", "ur"], rtl: true, strictLocale: true };
+      }
+      return { name: "Arabic", locale: "ar-SA", fallbackLocales: ["ar-EG", "ar-AE", "ar"], rtl: true, strictLocale: true };
+    }
+
+    function detectLanguageInfo(text) {
+      const clean = (text || "").trim();
+      if (!clean) {
+        return { name: "English", locale: "en-US", fallbackLocales: ["en"], rtl: false };
+      }
+
+      // Count Arabic-block characters vs Latin characters explicitly so English page numbers/headers in Urdu PDFs never override Urdu
+      const arabicBlockCount = (clean.match(/[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/g) || []).length;
+      const latinCount = (clean.match(/[A-Za-z]/g) || []).length;
+
+      if (arabicBlockCount >= 4 && arabicBlockCount >= latinCount * 0.25) {
+        return refineArabicScriptLanguage(clean);
+      }
+
+      let bestRule = null;
+      let bestScore = 0;
+      for (const rule of UNICODE_SCRIPT_RULES) {
+        const matches = clean.match(rule.regex);
+        if (!matches) continue;
+        const score = matches.length * rule.weight;
+        if (score > bestScore) {
+          bestScore = score;
+          bestRule = rule;
+        }
+      }
+
+      if (!bestRule) {
+        return { name: "English", locale: "en-US", fallbackLocales: ["en"], rtl: false };
+      }
+
+      if (bestRule.locale === "ur-PK" || bestRule.locale === "fa-IR" || bestRule.locale === "ar-SA") {
+        return refineArabicScriptLanguage(clean);
+      }
+
+      if (bestRule.locale === "en-US" || bestRule.locale === "es-ES") {
+        const refined = refineLatinLanguage(clean);
+        return {
+          name: refined.name,
+          locale: refined.locale,
+          fallbackLocales: [refined.locale.split("-")[0], "en-US"],
+          rtl: false
+        };
+      }
+
+      return {
+        name: bestRule.name,
+        locale: bestRule.locale,
+        fallbackLocales: bestRule.fallbackLocales || [bestRule.locale.split("-")[0]],
+        rtl: Boolean(bestRule.rtl)
+      };
+    }
+
+    // Application State
+    const state = {
+      fileName: "Pasted Text",
+      fileType: "text",
+      pdfDoc: null,
+      currentPage: 1,
+      totalPages: 1,
+      paragraphs: [], // { text, html, isHighlight, hlColor, langInfo, charStart, charEnd }
+      pageFullText: "",
+      pageLangInfo: { name: "English", locale: "en-US", fallbackLocales: ["en"], rtl: false },
+      highlights: [], // { paraIndex, text, label, color }
+      activeParaIndex: 0,
+      currentCharOffset: 0,
+      isPlaying: false,
+      isPaused: false,
+      rate: 1.0,
+      fontScale: 1.0,
+      selectedTtsLang: "auto",
+      selectedVoiceURI: "auto",
+      selectedOcrLang: "auto",
+      availableVoices: [],
+      bookmarks: JSON.parse(localStorage.getItem("hamza_smart_bookmarks_v1") || "[]"),
+      recognition: null,
+      voiceActive: false,
+      tutorApiKey: localStorage.getItem("hamza_tutor_gemini_key_v1") || "",
+      tutorLangMode: localStorage.getItem("hamza_tutor_lang_mode_v1") || "auto",
+      tutorAutoSpeak: localStorage.getItem("hamza_tutor_autospeak_v1") !== "false",
+      tutorMicRecognition: null,
+      tutorMicActive: false
+    };
+
+    // DOM References
+    const el = {
+      quickThemeBtn: document.getElementById("quickThemeBtn"),
+      moreOptionsBtn: document.getElementById("moreOptionsBtn"),
+      moreOptionsMenu: document.getElementById("moreOptionsMenu"),
+      fontDecBtn: document.getElementById("fontDecBtn"),
+      fontResetBtn: document.getElementById("fontResetBtn"),
+      fontIncBtn: document.getElementById("fontIncBtn"),
+      loadSampleBtn: document.getElementById("loadSampleBtn"),
+      fileInput: document.getElementById("fileInput"),
+      pasteInput: document.getElementById("pasteInput"),
+      loadPasteBtn: document.getElementById("loadPasteBtn"),
+      rescanBtn: document.getElementById("rescanBtn"),
+      statusBar: document.getElementById("statusBar"),
+      playBtn: document.getElementById("playBtn"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      stopBtn: document.getElementById("stopBtn"),
+      back10Btn: document.getElementById("back10Btn"),
+      fwd10Btn: document.getElementById("fwd10Btn"),
+      rateSelect: document.getElementById("rateSelect"),
+      ttsLangSelect: document.getElementById("ttsLangSelect"),
+      voiceSelect: document.getElementById("voiceSelect"),
+      ocrLangSelect: document.getElementById("ocrLangSelect"),
+      prevPageBtn: document.getElementById("prevPageBtn"),
+      nextPageBtn: document.getElementById("nextPageBtn"),
+      pageIndicator: document.getElementById("pageIndicator"),
+      voiceCmdBtn: document.getElementById("voiceCmdBtn"),
+      downloadWavBtn: document.getElementById("downloadWavBtn"),
+      readerView: document.getElementById("readerView"),
+      hlCount: document.getElementById("hlCount"),
+      highlightsList: document.getElementById("highlightsList"),
+      bmCount: document.getElementById("bmCount"),
+      addBookmarkBtn: document.getElementById("addBookmarkBtn"),
+      exportJsonBtn: document.getElementById("exportJsonBtn"),
+      bookmarksList: document.getElementById("bookmarksList"),
+      dictInput: document.getElementById("dictInput"),
+      dictSearchBtn: document.getElementById("dictSearchBtn"),
+      dictResult: document.getElementById("dictResult"),
+      ocrCanvas: document.getElementById("ocrCanvas"),
+      // AI Tutor Elements
+      tutorAutoSpeakBtn: document.getElementById("tutorAutoSpeakBtn"),
+      tutorSettingsToggle: document.getElementById("tutorSettingsToggle"),
+      tutorSettingsDrawer: document.getElementById("tutorSettingsDrawer"),
+      tutorApiKeyInput: document.getElementById("tutorApiKeyInput"),
+      tutorSaveKeyBtn: document.getElementById("tutorSaveKeyBtn"),
+      tutorLangMode: document.getElementById("tutorLangMode"),
+      tutorClearBtn: document.getElementById("tutorClearBtn"),
+      tutorActiveContext: document.getElementById("tutorActiveContext"),
+      tutorChatLog: document.getElementById("tutorChatLog"),
+      tutorMicBtn: document.getElementById("tutorMicBtn"),
+      tutorInput: document.getElementById("tutorInput"),
+      tutorAskBtn: document.getElementById("tutorAskBtn")
+    };
+
+    function setStatus(msg) {
+      el.statusBar.textContent = msg;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // More Options Three-Dot Menu & Theme / Font Controls
+    // =========================================================================
+    function toggleMoreMenu(forceState) {
+      const isHidden = el.moreOptionsMenu.hasAttribute("hidden");
+      const shouldOpen = typeof forceState === "boolean" ? forceState : isHidden;
+      if (shouldOpen) {
+        el.moreOptionsMenu.removeAttribute("hidden");
+        el.moreOptionsBtn.setAttribute("aria-expanded", "true");
+      } else {
+        el.moreOptionsMenu.setAttribute("hidden", "");
+        el.moreOptionsBtn.setAttribute("aria-expanded", "false");
+      }
+    }
+
+    el.moreOptionsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleMoreMenu();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!el.moreOptionsMenu.hasAttribute("hidden") &&
+          !el.moreOptionsMenu.contains(e.target) &&
+          e.target !== el.moreOptionsBtn) {
+        toggleMoreMenu(false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !el.moreOptionsMenu.hasAttribute("hidden")) {
+        toggleMoreMenu(false);
+        el.moreOptionsBtn.focus();
+      }
+    });
+
+    const THEMES = ["light", "dark", "high-contrast"];
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("hamza_reader_theme", theme);
+      setStatus("Theme switched to " + theme + ".");
+    }
+    applyTheme(localStorage.getItem("hamza_reader_theme") || "light");
+
+    el.quickThemeBtn.addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+      applyTheme(next);
+    });
+
+    document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyTheme(btn.getAttribute("data-theme-btn"));
+        toggleMoreMenu(false);
+      });
+    });
+
+    function setFontScale(scale) {
+      state.fontScale = Math.max(0.8, Math.min(1.6, Number(scale.toFixed(2))));
+      document.documentElement.style.setProperty("--font-scale", String(state.fontScale));
+      setStatus("Reader text size: " + Math.round(state.fontScale * 100) + "%.");
+    }
+    el.fontDecBtn.addEventListener("click", () => setFontScale(state.fontScale - 0.1));
+    el.fontResetBtn.addEventListener("click", () => setFontScale(1.0));
+    el.fontIncBtn.addEventListener("click", () => setFontScale(state.fontScale + 0.1));
+
+    // =========================================================================
+    // Strict Voice Resolution (Never falls back from Urdu to Arabic or English)
+    // =========================================================================
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return;
+      state.availableVoices = voices;
+
+      const prevValue = el.voiceSelect.value || "auto";
+      el.voiceSelect.innerHTML = '<option value="auto">Auto Best Matching Voice</option>';
+
+      voices.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI;
+        opt.textContent = v.name + " (" + v.lang + ")";
+        el.voiceSelect.appendChild(opt);
+      });
+
+      if (Array.from(el.voiceSelect.options).some((o) => o.value === prevValue)) {
+        el.voiceSelect.value = prevValue;
+      }
+    }
+
+    if ("speechSynthesis" in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function scoreVoiceMatch(voice, targetLocale) {
+      const vLang = (voice.lang || "").toLowerCase().replace("_", "-");
+      const vName = (voice.name || "").toLowerCase();
+      const target = targetLocale.toLowerCase();
+      const base = target.split("-")[0];
+
+      // Strict language-family gate: Urdu ('ur') NEVER matches Arabic ('ar') or English ('en')
+      if (base === "ur") {
+        const isUrdu = vLang === "ur" || vLang.startsWith("ur-") || vName.includes("urdu") || vName.includes("اردو");
+        if (!isUrdu) return -1;
+      } else if (vLang !== target && !vLang.startsWith(base + "-") && vLang !== base) {
+        return -1;
+      }
+
+      let score = 10;
+      if (vLang === target) score += 20;
+      else if (vLang.startsWith(base + "-")) score += 12;
+      if (/natural|neural|online|female|uzma|asad|salma|google/i.test(vName)) score += 6;
+      return score;
+    }
+
+    function resolveStrictVoice(targetLocale, fallbackLocales) {
+      const voices = state.availableVoices.length
+        ? state.availableVoices
+        : ("speechSynthesis" in window ? window.speechSynthesis.getVoices() : []);
+
+      if (state.selectedVoiceURI !== "auto") {
+        const manual = voices.find((v) => v.voiceURI === state.selectedVoiceURI);
+        if (manual) return manual;
+      }
+
+      if (!voices.length || !targetLocale) return null;
+
+      const targetBase = targetLocale.toLowerCase().split("-")[0];
+      // For Urdu, strictly restrict candidates to Urdu locales only
+      const candidates = targetBase === "ur"
+        ? ["ur-PK", "ur-IN", "ur"]
+        : [targetLocale, ...(fallbackLocales || [])].filter(Boolean);
+
+      let bestVoice = null;
+      let bestScore = -1;
+
+      for (const candidate of candidates) {
+        for (const v of voices) {
+          const s = scoreVoiceMatch(v, candidate);
+          if (s > bestScore) {
+            bestScore = s;
+            bestVoice = v;
+          }
+        }
+        if (bestVoice) return bestVoice;
+      }
+      return null;
+    }
+
+    function speakCustomText(text, preferredLocale) {
+      if (!("speechSynthesis" in window) || !text) return;
+      window.speechSynthesis.cancel();
+      state.isPlaying = false;
+      state.isPaused = false;
+
+      const detected = detectLanguageInfo(text);
+      const effectiveLocale =
+        preferredLocale ||
+        (state.selectedTtsLang === "auto" ? detected.locale : state.selectedTtsLang);
+      const matchedVoice = resolveStrictVoice(effectiveLocale, detected.fallbackLocales);
+
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = effectiveLocale;
+      if (matchedVoice) {
+        u.voice = matchedVoice;
+        u.lang = matchedVoice.lang || effectiveLocale;
+      }
+      u.rate = Number(el.rateSelect.value) || state.rate || 1.0;
+      window.speechSynthesis.speak(u);
+      setStatus("AI Tutor speaking in " + detected.name + " [" + u.lang + "] at " + u.rate + "x...");
+    }
+
+    el.ttsLangSelect.addEventListener("change", () => {
+      state.selectedTtsLang = el.ttsLangSelect.value;
+      if (state.isPlaying && !state.isPaused) {
+        speakContinuousFromOffset(state.currentCharOffset);
+      } else {
+        setStatus("TTS language set to: " + el.ttsLangSelect.options[el.ttsLangSelect.selectedIndex].text);
+      }
+    });
+
+    el.voiceSelect.addEventListener("change", () => {
+      state.selectedVoiceURI = el.voiceSelect.value;
+      if (state.isPlaying && !state.isPaused) {
+        speakContinuousFromOffset(state.currentCharOffset);
+      }
+    });
+
+    el.ocrLangSelect.addEventListener("change", () => {
+      state.selectedOcrLang = el.ocrLangSelect.value;
+      setStatus("OCR script pack set to: " + el.ocrLangSelect.options[el.ocrLangSelect.selectedIndex].text);
+    });
+
+    // =========================================================================
+    // Document Parsing & Whole-Page Continuous Flow Builder
+    // =========================================================================
+    function classifyHighlightLabel(text, langInfo) {
+      const words = text.trim().split(/s+/).filter(Boolean);
+      const locale = (langInfo && langInfo.locale) || "en-US";
+      if (locale.startsWith("ur")) {
+        if (words.length <= 3) return "نمایاں لفظ";
+        if (words.length <= 18) return "نمایاں سطر";
+        return "نمایاں پیراگراف";
+      }
+      if (words.length <= 3) return "Highlighted word";
+      if (words.length <= 18) return "Highlighted line";
+      return "Highlighted paragraph";
+    }
+
+    function parseMarkdownOrText(rawText) {
+      const blocks = rawText
+        .split(/?
++/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      return blocks.map((line) => {
+        const hasMarker = /==([^=]+)==/.test(line);
+        const cleanText = line.replace(/==([^=]+)==/g, "$1").trim();
+        const html = escapeHtml(line).replace(
+          /==([^=]+)==/g,
+          '<mark class="hl-mark hl-yellow">$1</mark>'
+        );
+        return {
+          text: cleanText,
+          html,
+          isHighlight: hasMarker,
+          hlColor: "yellow",
+          langInfo: detectLanguageInfo(cleanText)
+        };
+      });
+    }
+
+    function parseHtmlDocument(rawHtml) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(rawHtml, "text/html");
+      const blocks = Array.from(
+        doc.body.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6, blockquote, div")
+      ).filter((node) => node.children.length === 0 || node.querySelector("mark, span, b, strong, em, i"));
+
+      const sourceNodes = blocks.length ? blocks : [doc.body];
+      const paragraphs = [];
+      const seen = new Set();
+
+      sourceNodes.forEach((node) => {
+        const text = (node.textContent || "").replace(/s+/g, " ").trim();
+        if (!text || seen.has(text)) return;
+        seen.add(text);
+
+        let isHighlight = false;
+        let hlColor = "yellow";
+        const clone = node.cloneNode(true);
+        clone.querySelectorAll("mark, [style*='background']").forEach((hlEl) => {
+          const styleAttr = (hlEl.getAttribute("style") || "").toLowerCase();
+          if (hlEl.tagName === "MARK" || styleAttr.includes("background")) {
+            isHighlight = true;
+            if (styleAttr.includes("green") || styleAttr.includes("bbf7d0")) hlColor = "green";
+            else if (styleAttr.includes("blue") || styleAttr.includes("bfdbfe")) hlColor = "blue";
+            else if (styleAttr.includes("pink") || styleAttr.includes("fbcfe8")) hlColor = "pink";
+            hlEl.classList.add("hl-mark", "hl-" + hlColor);
+          }
+        });
+
+        paragraphs.push({
+          text,
+          html: isHighlight ? clone.innerHTML : escapeHtml(text),
+          isHighlight,
+          hlColor,
+          langInfo: detectLanguageInfo(text)
+        });
+      });
+
+      return paragraphs.length ? paragraphs : parseMarkdownOrText(doc.body.textContent || "");
+    }
+
+    function updateTutorContextBanner() {
+      if (!state.paragraphs.length) {
+        el.tutorActiveContext.innerHTML =
+          "<strong>Active Page:</strong> None loaded yet. Load a document or paste text to begin.";
+        return;
+      }
+      const preview = state.pageFullText.slice(0, 100) + (state.pageFullText.length > 100 ? "..." : "");
+      el.tutorActiveContext.innerHTML =
+        "<strong>Page " + state.currentPage + "/" + state.totalPages +
+        " (" + escapeHtml(state.pageLangInfo.name) + "):</strong> " +
+        '<span dir="auto">' + escapeHtml(preview) + "</span>";
+    }
+
+    function applyPageParagraphs(rawParagraphs) {
+      stopSpeech();
+      let cursor = 0;
+      state.paragraphs = rawParagraphs
+        .filter((p) => p && p.text && p.text.trim())
+        .map((p) => {
+          const clean = p.text.trim();
+          const charStart = cursor;
+          const charEnd = cursor + clean.length;
+          cursor = charEnd + 2; // "
+
+" separator in continuous full-page text
+          return {
+            ...p,
+            text: clean,
+            langInfo: p.langInfo || detectLanguageInfo(clean),
+            charStart,
+            charEnd
+          };
+        });
+
+      state.pageFullText = state.paragraphs.map((p) => p.text).join("
+
+");
+      state.pageLangInfo = detectLanguageInfo(state.pageFullText);
+      state.activeParaIndex = 0;
+      state.currentCharOffset = 0;
+      state.highlights = [];
+
+      state.paragraphs.forEach((p, idx) => {
+        if (p.isHighlight) {
+          state.highlights.push({
+            paraIndex: idx,
+            text: p.text,
+            label: classifyHighlightLabel(p.text, p.langInfo),
+            color: p.hlColor || "yellow"
+          });
+        }
+      });
+
+      renderContinuousReader();
+      renderHighlights();
+      updatePageControls();
+      updateTutorContextBanner();
+    }
+
+    function renderContinuousReader() {
+      if (!state.paragraphs.length) {
+        el.readerView.innerHTML = '<p style="color: var(--text-muted);">No readable text found on this page.</p>';
+        return;
+      }
+
+      const dirAttr = state.pageLangInfo.rtl ? ' dir="rtl"' : ' dir="ltr"';
+      const langAttr = ' lang="' + escapeHtml(state.pageLangInfo.locale) + '"';
+
+      const innerParas = state.paragraphs
+        .map((p, idx) => {
+          const activeClass = idx === state.activeParaIndex ? " active-para" : "";
+          const pDir = p.langInfo && p.langInfo.rtl ? ' dir="rtl"' : ' dir="ltr"';
+          return (
+            '<span class="flow-para' + activeClass + '" data-para-idx="' + idx + '"' + pDir + ">" +
+            p.html +
+            "</span>"
+          );
+        })
+        .join("");
+
+      el.readerView.innerHTML =
+        '<article class="reader-page-flow"' + dirAttr + langAttr + ">" + innerParas + "</article>";
+
+      el.readerView.querySelectorAll(".flow-para").forEach((node) => {
+        node.addEventListener("click", () => {
+          const idx = Number(node.getAttribute("data-para-idx"));
+          jumpToParagraph(idx, true);
+        });
+      });
+    }
+
+    function highlightActiveParagraphInDom(paraIdx) {
+      if (paraIdx === state.activeParaIndex && el.readerView.querySelector(".flow-para.active-para")) {
+        return;
+      }
+      state.activeParaIndex = paraIdx;
+      el.readerView.querySelectorAll(".flow-para").forEach((node) => {
+        const idx = Number(node.getAttribute("data-para-idx"));
+        if (idx === paraIdx) {
+          node.classList.add("active-para");
+          node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } else {
+          node.classList.remove("active-para");
+        }
+      });
+    }
+
+    function renderHighlights() {
+      el.hlCount.textContent = String(state.highlights.length);
+      if (!state.highlights.length) {
+        el.highlightsList.innerHTML =
+          '<div class="list-item"><span style="color: var(--text-muted);">No highlights detected on this page.</span></div>';
+        return;
+      }
+
+      el.highlightsList.innerHTML = state.highlights
+        .map(
+          (hl) =>
+            '<div class="list-item">' +
+            '<div class="list-item-text" data-hl-para="' + hl.paraIndex + '">' +
+            '<span class="badge">' + escapeHtml(hl.label) + "</span>" +
+            escapeHtml(hl.text.slice(0, 100)) + (hl.text.length > 100 ? "..." : "") +
+            "</div>" +
+            '<button type="button" class="secondary" data-hl-go="' + hl.paraIndex + '">Go</button>' +
+            "</div>"
+        )
+        .join("");
+
+      el.highlightsList.querySelectorAll("[data-hl-para], [data-hl-go]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-hl-para") || btn.getAttribute("data-hl-go"));
+          jumpToParagraph(idx, true);
+        });
+      });
+    }
+
+    function updatePageControls() {
+      el.pageIndicator.textContent = "Page " + state.currentPage + " / " + state.totalPages;
+      el.prevPageBtn.disabled = !(state.fileType === "pdf" && state.currentPage > 1);
+      el.nextPageBtn.disabled = !(state.fileType === "pdf" && state.currentPage < state.totalPages);
+    }
+
+    // =========================================================================
+    // Optimized Fast & Accurate Multi-Language Tesseract OCR Pipeline
+    // =========================================================================
+    function getTesseractLanguagePack() {
+      if (state.selectedOcrLang && state.selectedOcrLang !== "auto") {
+        return state.selectedOcrLang;
+      }
+      if (/urdu|اردو/i.test(state.fileName || "")) {
+        return "urd+eng";
+      }
+      return "urd+eng+ara";
+    }
+
+    function preprocessCanvasForFastOcr(sourceCanvas) {
+      // Scale to optimal OCR DPI (~1650px max edge) and apply contrast/grayscale enhancement
+      const maxDim = 1650;
+      const w = sourceCanvas.width;
+      const h = sourceCanvas.height;
+      const scale = Math.max(w, h) > maxDim ? maxDim / Math.max(w, h) : 1;
+
+      const procCanvas = document.createElement("canvas");
+      procCanvas.width = Math.max(1, Math.round(w * scale));
+      procCanvas.height = Math.max(1, Math.round(h * scale));
+      const pCtx = procCanvas.getContext("2d", { willReadFrequently: true });
+      pCtx.drawImage(sourceCanvas, 0, 0, procCanvas.width, procCanvas.height);
+
+      const imgData = pCtx.getImageData(0, 0, procCanvas.width, procCanvas.height);
+      const data = imgData.data;
+
+      // Adaptive contrast stretch for crisp Nastaliq/Arabic/Latin glyph edges
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        const boosted = lum < 145 ? Math.max(0, lum * 0.72) : Math.min(255, 145 + (lum - 145) * 1.35);
+        data[i] = boosted;
+        data[i + 1] = boosted;
+        data[i + 2] = boosted;
+      }
+      pCtx.putImageData(imgData, 0, 0);
+      return { procCanvas, scale };
+    }
+
+    function classifyHighlighterColor(r, g, b) {
+      if (r > 195 && g > 185 && b < 145) return "yellow";
+      if (g > 180 && r < 175 && b < 175 && g > r + 25) return "green";
+      if (b > 185 && r < 165 && g > 150) return "blue";
+      if (r > 195 && b > 150 && g < 165) return "pink";
+      return null;
+    }
+
+    async function runOptimizedOcrOnCanvas(sourceCanvas, statusPrefix) {
+      if (!window.Tesseract) {
+        throw new Error("Tesseract.js OCR library could not load. Please check internet connection.");
+      }
+
+      const primaryPack = getTesseractLanguagePack();
+      const { procCanvas, scale } = preprocessCanvasForFastOcr(sourceCanvas);
+      let worker = null;
+
+      try {
+        setStatus(statusPrefix + " — Initializing fast OCR (" + primaryPack + ")...");
+        worker = await Tesseract.createWorker(primaryPack, 1, {
+          logger: (m) => {
+            if (m && m.status === "recognizing text" && typeof m.progress === "number") {
+              const pct = Math.round(m.progress * 100);
+              setStatus(statusPrefix + " — OCR Progress: " + pct + "% (" + primaryPack + ")");
+            }
+          }
+        });
+      } catch (primaryErr) {
+        setStatus(statusPrefix + " — Falling back to English OCR...");
+        worker = await Tesseract.createWorker("eng");
+      }
+
+      try {
+        await worker.setParameters({
+          tessedit_pageseg_mode: "6",
+          preserve_interword_spaces: "1"
+        });
+        const ret = await worker.recognize(procCanvas);
+        return { ret, scale };
+      } finally {
+        await worker.terminate();
+      }
+    }
+
+    function extractParagraphsFromOcrResult(ret, origCtx, scale) {
+      const blocks = (ret && ret.data && ret.data.blocks) || [];
+      const lines = (ret && ret.data && ret.data.lines) || [];
+      const sourceItems = blocks.length ? blocks : lines;
+      const paragraphs = [];
+
+      sourceItems.forEach((item) => {
+        const text = (item.text || "").replace(/s+/g, " ").trim();
+        if (!text) return;
+
+        const bbox = item.bbox;
+        let detectedColor = null;
+
+        if (bbox && origCtx) {
+          const inv = scale > 0 ? 1 / scale : 1;
+          const x0 = Math.max(0, Math.floor(bbox.x0 * inv));
+          const y0 = Math.max(0, Math.floor(bbox.y0 * inv));
+          const w = Math.max(1, Math.floor((bbox.x1 - bbox.x0) * inv));
+          const h = Math.max(1, Math.floor((bbox.y1 - bbox.y0) * inv));
+
+          try {
+            const imgData = origCtx.getImageData(x0, y0, w, h).data;
+            const counts = { yellow: 0, green: 0, blue: 0, pink: 0 };
+            let sampled = 0;
+
+            for (let i = 0; i < imgData.length; i += 20) {
+              sampled++;
+              const c = classifyHighlighterColor(imgData[i], imgData[i + 1], imgData[i + 2]);
+              if (c) counts[c]++;
+            }
+
+            const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+            if (best && sampled > 0 && best[1] / sampled > 0.14) {
+              detectedColor = best[0];
+            }
+          } catch (e) {}
+        }
+
+        paragraphs.push({
+          text,
+          html: detectedColor
+            ? '<mark class="hl-mark hl-' + detectedColor + '">' + escapeHtml(text) + "</mark>"
+            : escapeHtml(text),
+          isHighlight: Boolean(detectedColor),
+          hlColor: detectedColor || "yellow",
+          langInfo: detectLanguageInfo(text)
+        });
+      });
+
+      return paragraphs.length ? paragraphs : parseMarkdownOrText((ret && ret.data && ret.data.text) || "");
+    }
+
+    // =========================================================================
+    // PDF & File Loaders (With Auto-OCR Fallback for Garbled/Legacy Urdu PDFs)
+    // =========================================================================
+    function isPdfTextLayerGarbledOrEmpty(text) {
+      const clean = text.replace(/camscanner|scanneds+bys+camscanner/gi, "").trim();
+      if (clean.length < 18) return true;
+      // Detect Private Use Area (PUA) / broken legacy InPage/Nastaliq font glyphs
+      const puaOrReplacement = (clean.match(/[-�]/g) || []).length;
+      if (puaOrReplacement > clean.length * 0.12) return true;
+      return false;
+    }
+
+    async function loadPdfPage(pageNum) {
+      if (!state.pdfDoc) return;
+      setStatus("Loading PDF page " + pageNum + " of " + state.totalPages + "...");
+      state.currentPage = pageNum;
+
+      const page = await state.pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const annotations = await page.getAnnotations();
+
+      const highlightRects = annotations
+        .filter((a) => a.subtype === "Highlight" && Array.isArray(a.rect))
+        .map((a) => a.rect);
+
+      // Group PDF text items into natural paragraphs by vertical spacing
+      const lineMap = new Map();
+      textContent.items.forEach((item) => {
+        if (!item.str || !item.str.trim()) return;
+        const x = item.transform[4];
+        const y = item.transform[5];
+        const yKey = Math.round(y / 6) * 6;
+
+        const isAnnotated = highlightRects.some((rect) => {
+          const [x1, y1, x2, y2] = rect;
+          return (
+            x >= Math.min(x1, x2) - 8 &&
+            x <= Math.max(x1, x2) + 8 &&
+            y >= Math.min(y1, y2) - 8 &&
+            y <= Math.max(y1, y2) + 8
+          );
+        });
+
+        if (!lineMap.has(yKey)) {
+          lineMap.set(yKey, { y, parts: [], hasHighlight: false });
+        }
+        const entry = lineMap.get(yKey);
+        entry.parts.push({ x, text: item.str, isHl: isAnnotated });
+        if (isAnnotated) entry.hasHighlight = true;
+      });
+
+      const sortedLines = Array.from(lineMap.values()).sort((a, b) => b.y - a.y);
+      const lineObjs = sortedLines.map((lineObj) => {
+        const fullText = lineObj.parts.map((p) => p.text).join(" ").replace(/s+/g, " ").trim();
+        const html = lineObj.parts
+          .map((p) =>
+            p.isHl
+              ? '<mark class="hl-mark hl-yellow">' + escapeHtml(p.text) + "</mark>"
+              : escapeHtml(p.text)
+          )
+          .join(" ");
+        return { y: lineObj.y, text: fullText, html, isHighlight: lineObj.hasHighlight };
+      }).filter((l) => l.text.length > 0);
+
+      // Merge adjacent lines into natural flowing paragraphs
+      const mergedParagraphs = [];
+      for (let i = 0; i < lineObjs.length; i++) {
+        const cur = lineObjs[i];
+        const prev = mergedParagraphs[mergedParagraphs.length - 1];
+        if (prev && Math.abs(prev.lastY - cur.y) < 22 && !/[۔.!?؟]$/.test(prev.text)) {
+          prev.text += " " + cur.text;
+          prev.html += " " + cur.html;
+          prev.isHighlight = prev.isHighlight || cur.isHighlight;
+          prev.lastY = cur.y;
+        } else {
+          mergedParagraphs.push({
+            text: cur.text,
+            html: cur.html,
+            isHighlight: cur.isHighlight,
+            hlColor: "yellow",
+            lastY: cur.y
+          });
+        }
+      }
+
+      const combinedText = mergedParagraphs.map((p) => p.text).join(" ").trim();
+
+      if (isPdfTextLayerGarbledOrEmpty(combinedText)) {
+        const viewport = page.getViewport({ scale: 1.8 });
+        const canvas = el.ocrCanvas;
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        const { ret, scale } = await runOptimizedOcrOnCanvas(
+          canvas,
+          "Scanned/Urdu PDF page " + pageNum + "/" + state.totalPages
+        );
+        const ocrParagraphs = extractParagraphsFromOcrResult(ret, ctx, scale);
+        applyPageParagraphs(ocrParagraphs);
+        setStatus(
+          "OCR complete for PDF page " + pageNum + "/" + state.totalPages +
+          " (" + state.pageLangInfo.name + " [" + state.pageLangInfo.locale + "], " +
+          state.highlights.length + " highlights)."
+        );
+        return;
+      }
+
+      applyPageParagraphs(mergedParagraphs);
+      setStatus(
+        "Loaded PDF page " + pageNum + "/" + state.totalPages +
+        " (" + state.pageLangInfo.name + " [" + state.pageLangInfo.locale + "], " +
+        state.highlights.length + " highlights)."
+      );
+    }
+
+    async function processImageFile(file) {
+      setStatus("Scanning image with fast multi-language OCR...");
+      const imgUrl = URL.createObjectURL(file);
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = imgUrl;
+      });
+
+      const canvas = el.ocrCanvas;
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(imgUrl);
+
+      const { ret, scale } = await runOptimizedOcrOnCanvas(canvas, "Scanning image");
+      const paragraphs = extractParagraphsFromOcrResult(ret, ctx, scale);
+
+      state.fileType = "image";
+      state.pdfDoc = null;
+      state.currentPage = 1;
+      state.totalPages = 1;
+      applyPageParagraphs(paragraphs);
+      setStatus(
+        "Image OCR complete (" + state.pageLangInfo.name + ", " +
+        state.highlights.length + " highlights detected)."
+      );
+    }
+
+    el.fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      state.fileName = file.name;
+      const nameLower = file.name.toLowerCase();
+
+      try {
+        if (nameLower.endsWith(".pdf")) {
+          if (!window.pdfjsLib) {
+            setStatus("PDF.js library unavailable offline.");
+            return;
+          }
+          const buf = await file.arrayBuffer();
+          state.pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+          state.fileType = "pdf";
+          state.totalPages = state.pdfDoc.numPages;
+          await loadPdfPage(1);
+        } else if (nameLower.endsWith(".docx")) {
+          if (!window.mammoth) {
+            setStatus("Mammoth DOCX library unavailable offline.");
+            return;
+          }
+          setStatus("Extracting DOCX content...");
+          const buf = await file.arrayBuffer();
+          const result = await mammoth.convertToHtml({ arrayBuffer: buf });
+          state.fileType = "docx";
+          state.pdfDoc = null;
+          state.currentPage = 1;
+          state.totalPages = 1;
+          applyPageParagraphs(parseHtmlDocument(result.value || ""));
+          setStatus("DOCX loaded (" + state.pageLangInfo.name + ", " + state.highlights.length + " highlights).");
+        } else if (nameLower.endsWith(".html") || nameLower.endsWith(".htm")) {
+          const text = await file.text();
+          state.fileType = "html";
+          state.pdfDoc = null;
+          state.currentPage = 1;
+          state.totalPages = 1;
+          applyPageParagraphs(parseHtmlDocument(text));
+          setStatus("HTML loaded (" + state.pageLangInfo.name + ", " + state.highlights.length + " highlights).");
+        } else if (file.type.startsWith("image/")) {
+          await processImageFile(file);
+        } else {
+          const text = await file.text();
+          el.pasteInput.value = text;
+          state.fileType = "text";
+          state.pdfDoc = null;
+          state.currentPage = 1;
+          state.totalPages = 1;
+          applyPageParagraphs(parseMarkdownOrText(text));
+          setStatus("Text/Markdown loaded (" + state.pageLangInfo.name + ", " + state.highlights.length + " highlights).");
+        }
+      } catch (err) {
+        console.error(err);
+        setStatus("Error loading file: " + err.message);
+      }
+    });
+
+    el.loadPasteBtn.addEventListener("click", () => {
+      const raw = el.pasteInput.value.trim();
+      if (!raw) {
+        setStatus("Please enter or paste some text first.");
+        return;
+      }
+      state.fileName = "Pasted Text";
+      state.fileType = "text";
+      state.pdfDoc = null;
+      state.currentPage = 1;
+      state.totalPages = 1;
+      applyPageParagraphs(parseMarkdownOrText(raw));
+      setStatus("Pasted text loaded (" + state.pageLangInfo.name + ", " + state.highlights.length + " highlights).");
+    });
+
+    el.rescanBtn.addEventListener("click", () => {
+      toggleMoreMenu(false);
+      if (!state.paragraphs.length) return;
+      applyPageParagraphs(state.paragraphs);
+      setStatus("Rescanned highlights: " + state.highlights.length + " found.");
+    });
+
+    el.loadSampleBtn.addEventListener("click", () => {
+      toggleMoreMenu(false);
+      const sample = [
+        "علم حاصل کرنا ہر انسان کا بنیادی حق ہے اور جدید ٹیکنالوجی بصارت سے محروم طلبہ کے لیے تعلیم کو آسان بنا رہی ہے۔",
+        "==یہ سطر نمایاں کی گئی ہے تاکہ آپ خودکار ہائی لائٹ کی شناخت کا تجربہ کر سکیں۔==",
+        "Accessible reading tools empower students to listen to textbooks, PDFs, and scanned notes in natural Urdu and English voices."
+      ].join("
+
+");
+      el.pasteInput.value = sample;
+      state.fileName = "Sample Urdu-English Lesson";
+      state.fileType = "text";
+      state.pdfDoc = null;
+      state.currentPage = 1;
+      state.totalPages = 1;
+      applyPageParagraphs(parseMarkdownOrText(sample));
+      setStatus("Loaded bilingual Urdu & English sample lesson.");
+    });
+
+    // =========================================================================
+    // Natural Whole-Page Continuous SpeechSynthesis Engine & Direct Rate Binding
+    // =========================================================================
+    function findParagraphIndexAtOffset(charOffset) {
+      for (let i = 0; i < state.paragraphs.length; i++) {
+        if (charOffset <= state.paragraphs[i].charEnd) return i;
+      }
+      return Math.max(0, state.paragraphs.length - 1);
+    }
+
+    function speakContinuousFromOffset(charOffset) {
+      if (!("speechSynthesis" in window)) {
+        setStatus("SpeechSynthesis is not supported in this browser.");
+        return;
+      }
+      if (!state.pageFullText) {
+        setStatus("Nothing to read. Load a file or paste text first.");
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+
+      const safeOffset = Math.max(0, Math.min(state.pageFullText.length - 1, charOffset || 0));
+      state.currentCharOffset = safeOffset;
+      const textToSpeak = state.pageFullText.slice(safeOffset);
+      if (!textToSpeak.trim()) {
+        state.isPlaying = false;
+        state.isPaused = false;
+        setStatus("Finished reading page.");
+        return;
+      }
+
+      const detected = state.pageLangInfo || detectLanguageInfo(state.pageFullText);
+      const effectiveLocale =
+        state.selectedTtsLang === "auto" ? detected.locale : state.selectedTtsLang;
+      const fallbackLocales =
+        state.selectedTtsLang === "auto"
+          ? detected.fallbackLocales
+          : (effectiveLocale.startsWith("ur") ? ["ur-IN", "ur"] : [effectiveLocale.split("-")[0]]);
+
+      const matchedVoice = resolveStrictVoice(effectiveLocale, fallbackLocales);
+      const currentRate = Number(el.rateSelect.value) || state.rate || 1.0;
+      state.rate = currentRate;
+
+      // Warn clearly if Urdu is requested/detected but OS has no Urdu voice installed (never silently switch to Arabic/English)
+      if (effectiveLocale.startsWith("ur") && !matchedVoice) {
+        setStatus(
+          "Strict Urdu TTS mode (" + effectiveLocale + "): No Urdu voice installed on this device; requesting Urdu voice without Arabic/English fallback..."
+        );
+      }
+
+      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      utterance.lang = effectiveLocale;
+      if (matchedVoice) {
+        utterance.voice = matchedVoice;
+        utterance.lang = matchedVoice.lang || effectiveLocale;
+      }
+      // Bind playback speed directly to SpeechSynthesisUtterance.rate
+      utterance.rate = currentRate;
+
+      utterance.onboundary = (event) => {
+        if (typeof event.charIndex === "number") {
+          state.currentCharOffset = safeOffset + event.charIndex;
+          const pIdx = findParagraphIndexAtOffset(state.currentCharOffset);
+          highlightActiveParagraphInDom(pIdx);
+        }
+      };
+
+      utterance.onend = () => {
+        if (state.isPlaying && !state.isPaused) {
+          state.isPlaying = false;
+          state.isPaused = false;
+          state.currentCharOffset = 0;
+          setStatus("Finished reading Page " + state.currentPage + " / " + state.totalPages + ".");
+        }
+      };
+
+      utterance.onerror = (ev) => {
+        if (ev && ev.error === "interrupted") return;
+        state.isPlaying = false;
+        state.isPaused = false;
+        setStatus("Speech playback stopped (" + ((ev && ev.error) || "voice unavailable") + ").");
+      };
+
+      state.isPlaying = true;
+      state.isPaused = false;
+      highlightActiveParagraphInDom(findParagraphIndexAtOffset(safeOffset));
+      window.speechSynthesis.speak(utterance);
+
+      const voiceLabel = matchedVoice ? matchedVoice.name : effectiveLocale;
+      setStatus(
+        "Reading whole page continuously in " +
+        (state.selectedTtsLang === "auto" ? detected.name : effectiveLocale) +
+        " (" + voiceLabel + ") at " + currentRate + "x speed."
+      );
+    }
+
+    function playSpeech() {
+      if (!state.paragraphs.length) {
+        setStatus("Nothing to read. Load a file or paste text first.");
+        return;
+      }
+      if (state.isPaused && window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+        state.isPaused = false;
+        state.isPlaying = true;
+        setStatus("Resumed continuous reading at " + state.rate + "x speed.");
+        return;
+      }
+      speakContinuousFromOffset(state.currentCharOffset);
+    }
+
+    function pauseSpeech() {
+      if ("speechSynthesis" in window && state.isPlaying) {
+        window.speechSynthesis.pause();
+        state.isPaused = true;
+        setStatus("Paused.");
+      }
+    }
+
+    function stopSpeech() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      state.isPlaying = false;
+      state.isPaused = false;
+      state.currentCharOffset = 0;
+      setStatus("Stopped.");
+    }
+
+    function jumpToParagraph(idx, autoPlay) {
+      if (!state.paragraphs.length) return;
+      const clamped = Math.max(0, Math.min(state.paragraphs.length - 1, idx));
+      const targetPara = state.paragraphs[clamped];
+      state.currentCharOffset = targetPara.charStart;
+      highlightActiveParagraphInDom(clamped);
+      if (autoPlay || state.isPlaying) {
+        speakContinuousFromOffset(targetPara.charStart);
+      }
+    }
+
+    function skipSeconds(deltaSeconds) {
+      if (!state.pageFullText) return;
+      const charsPerSec = Math.round(15 * state.rate);
+      const nextOffset = Math.max(
+        0,
+        Math.min(state.pageFullText.length - 1, state.currentCharOffset + deltaSeconds * charsPerSec)
+      );
+      state.currentCharOffset = nextOffset;
+      highlightActiveParagraphInDom(findParagraphIndexAtOffset(nextOffset));
+      if (state.isPlaying) {
+        speakContinuousFromOffset(nextOffset);
+      }
+    }
+
+    el.playBtn.addEventListener("click", playSpeech);
+    el.pauseBtn.addEventListener("click", pauseSpeech);
+    el.stopBtn.addEventListener("click", stopSpeech);
+    el.back10Btn.addEventListener("click", () => skipSeconds(-10));
+    el.fwd10Btn.addEventListener("click", () => skipSeconds(10));
+
+    // Direct binding of playback speed selector to SpeechSynthesisUtterance.rate
+    el.rateSelect.addEventListener("change", () => {
+      state.rate = Number(el.rateSelect.value) || 1.0;
+      if (state.isPlaying && !state.isPaused) {
+        speakContinuousFromOffset(state.currentCharOffset);
+      } else {
+        setStatus("Playback speed set to " + state.rate + "x.");
+      }
+    });
+
+    el.prevPageBtn.addEventListener("click", () => {
+      if (state.fileType === "pdf" && state.currentPage > 1) {
+        loadPdfPage(state.currentPage - 1);
+      }
+    });
+
+    el.nextPageBtn.addEventListener("click", () => {
+      if (state.fileType === "pdf" && state.currentPage < state.totalPages) {
+        loadPdfPage(state.currentPage + 1);
+      }
+    });
+
+    // Keyboard Shortcuts
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (state.isPlaying && !state.isPaused) pauseSpeech();
+        else playSpeech();
+      } else if (e.code === "ArrowRight") {
+        e.preventDefault();
+        jumpToParagraph(state.activeParaIndex + 1, state.isPlaying);
+      } else if (e.code === "ArrowLeft") {
+        e.preventDefault();
+        jumpToParagraph(state.activeParaIndex - 1, state.isPlaying);
+      }
+    });
+
+    // Reader Voice Commands (in More Options menu)
+    function toggleVoiceCommands() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        setStatus("Voice commands (SpeechRecognition) are not supported in this browser.");
+        return;
+      }
+
+      if (state.voiceActive && state.recognition) {
+        state.voiceActive = false;
+        state.recognition.stop();
+        el.voiceCmdBtn.textContent = "🎙️ Voice Cmds: Off";
+        setStatus("Reader voice commands turned off.");
+        return;
+      }
+
+      const rec = new SpeechRec();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = state.selectedTtsLang !== "auto" ? state.selectedTtsLang : state.pageLangInfo.locale;
+
+      rec.onresult = (event) => {
+        const last = event.results[event.results.length - 1];
+        const transcript = (last[0].transcript || "").trim().toLowerCase();
+        setStatus('Voice command heard: "' + transcript + '"');
+
+        if (transcript.includes("play") || transcript.includes("start")) playSpeech();
+        else if (transcript.includes("pause")) pauseSpeech();
+        else if (transcript.includes("stop")) stopSpeech();
+        else if (transcript.includes("next")) jumpToParagraph(state.activeParaIndex + 1, true);
+        else if (transcript.includes("back") || transcript.includes("previous")) {
+          jumpToParagraph(state.activeParaIndex - 1, true);
+        } else if (transcript.includes("bookmark")) addSmartBookmark();
+        else if (transcript.includes("explain") || transcript.includes("tutor")) {
+          runTutorAction("explain");
+        }
+      };
+
+      rec.onend = () => {
+        if (state.voiceActive) rec.start();
+      };
+
+      state.recognition = rec;
+      state.voiceActive = true;
+      rec.start();
+      el.voiceCmdBtn.textContent = "🎙️ Voice Cmds: On";
+      setStatus("Reader voice commands active. Say Play, Pause, Stop, Next, Back, Bookmark, or Explain.");
+    }
+
+    el.voiceCmdBtn.addEventListener("click", toggleVoiceCommands);
+
+    // =========================================================================
+    // Voice-Enabled AI Reading Tutor (Mic Speech-to-Text Input + Auto-Speak)
+    // =========================================================================
+    el.tutorApiKeyInput.value = state.tutorApiKey;
+    el.tutorLangMode.value = state.tutorLangMode;
+
+    function updateAutoSpeakButton() {
+      el.tutorAutoSpeakBtn.textContent = state.tutorAutoSpeak ? "🔊 Auto-Speak: On" : "🔇 Auto-Speak: Off";
+      el.tutorAutoSpeakBtn.setAttribute("aria-pressed", state.tutorAutoSpeak ? "true" : "false");
+      el.tutorAutoSpeakBtn.classList.toggle("auto-speak-active", state.tutorAutoSpeak);
+    }
+    updateAutoSpeakButton();
+
+    el.tutorAutoSpeakBtn.addEventListener("click", () => {
+      state.tutorAutoSpeak = !state.tutorAutoSpeak;
+      localStorage.setItem("hamza_tutor_autospeak_v1", String(state.tutorAutoSpeak));
+      updateAutoSpeakButton();
+      if (!state.tutorAutoSpeak && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      setStatus("AI Tutor Auto-Speak " + (state.tutorAutoSpeak ? "enabled." : "disabled."));
+    });
+
+    el.tutorSettingsToggle.addEventListener("click", () => {
+      const isHidden = el.tutorSettingsDrawer.hasAttribute("hidden");
+      if (isHidden) {
+        el.tutorSettingsDrawer.removeAttribute("hidden");
+        el.tutorSettingsToggle.setAttribute("aria-expanded", "true");
+      } else {
+        el.tutorSettingsDrawer.setAttribute("hidden", "");
+        el.tutorSettingsToggle.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    el.tutorSaveKeyBtn.addEventListener("click", () => {
+      state.tutorApiKey = el.tutorApiKeyInput.value.trim();
+      localStorage.setItem("hamza_tutor_gemini_key_v1", state.tutorApiKey);
+      setStatus(
+        state.tutorApiKey
+          ? "Gemini API key saved locally for AI Tutor."
+          : "Gemini API key cleared (using built-in AI Tutor mode)."
+      );
+    });
+
+    el.tutorLangMode.addEventListener("change", () => {
+      state.tutorLangMode = el.tutorLangMode.value;
+      localStorage.setItem("hamza_tutor_lang_mode_v1", state.tutorLangMode);
+    });
+
+    el.tutorClearBtn.addEventListener("click", () => {
+      el.tutorChatLog.innerHTML =
+        '<div class="tutor-msg ai" dir="auto">Chat cleared. Tap 🎤 Mic or type a question about your reading material!</div>';
+    });
+
+    function toggleTutorVoiceInput() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        setStatus("Voice input (SpeechRecognition) is not supported in this browser.");
+        return;
+      }
+
+      if (state.tutorMicActive && state.tutorMicRecognition) {
+        state.tutorMicActive = false;
+        state.tutorMicRecognition.stop();
+        el.tutorMicBtn.classList.remove("recording");
+        el.tutorMicBtn.textContent = "🎤";
+        return;
+      }
+
+      // Pause reader speech while student speaks into the AI Tutor mic
+      if (state.isPlaying && !state.isPaused) {
+        pauseSpeech();
+      }
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      const rec = new SpeechRec();
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.lang =
+        state.tutorLangMode === "ur"
+          ? "ur-PK"
+          : state.tutorLangMode === "en"
+          ? "en-US"
+          : state.pageLangInfo.locale || "en-US";
+
+      let finalTranscript = "";
+
+      rec.onstart = () => {
+        state.tutorMicActive = true;
+        el.tutorMicBtn.classList.add("recording");
+        el.tutorMicBtn.textContent = "⏹";
+        setStatus("Listening for your AI Tutor question (" + rec.lang + ")...");
+      };
+
+      rec.onresult = (event) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += piece;
+          } else {
+            interim += piece;
+          }
+        }
+        el.tutorInput.value = (finalTranscript || interim).trim();
+      };
+
+      rec.onerror = (event) => {
+        state.tutorMicActive = false;
+        el.tutorMicBtn.classList.remove("recording");
+        el.tutorMicBtn.textContent = "🎤";
+        setStatus("Microphone error: " + ((event && event.error) || "unable to capture audio"));
+      };
+
+      rec.onend = () => {
+        state.tutorMicActive = false;
+        el.tutorMicBtn.classList.remove("recording");
+        el.tutorMicBtn.textContent = "🎤";
+        const spokenQuestion = (finalTranscript || el.tutorInput.value).trim();
+        if (spokenQuestion) {
+          el.tutorInput.value = "";
+          handleTutorQuery(spokenQuestion, "qa", state.tutorAutoSpeak);
+        } else {
+          setStatus("No speech detected. Tap 🎤 to try again.");
+        }
+      };
+
+      state.tutorMicRecognition = rec;
+      rec.start();
+    }
+
+    el.tutorMicBtn.addEventListener("click", toggleTutorVoiceInput);
+
+    function appendTutorMessage(role, text, shouldSpeak) {
+      const msgDiv = document.createElement("div");
+      msgDiv.className = "tutor-msg " + (role === "user" ? "user" : "ai");
+      msgDiv.setAttribute("dir", "auto");
+
+      const bodySpan = document.createElement("div");
+      bodySpan.textContent = text;
+      msgDiv.appendChild(bodySpan);
+
+      if (role === "ai") {
+        const actionsDiv = document.createElement("div");
+        actionsDiv.className = "tutor-msg-actions";
+
+        const listenBtn = document.createElement("button");
+        listenBtn.type = "button";
+        listenBtn.className = "secondary";
+        listenBtn.textContent = "🔊 Read Aloud";
+        listenBtn.addEventListener("click", () => speakCustomText(text));
+        actionsDiv.appendChild(listenBtn);
+
+        msgDiv.appendChild(actionsDiv);
+        if (shouldSpeak) {
+          speakCustomText(text);
+        }
+      }
+
+      el.tutorChatLog.appendChild(msgDiv);
+      el.tutorChatLog.scrollTop = el.tutorChatLog.scrollHeight;
+      return msgDiv;
+    }
+
+    function getActiveReadingContext() {
+      const currentPara = state.paragraphs[state.activeParaIndex] || state.paragraphs[0] || null;
+      return {
+        fileName: state.fileName,
+        page: state.currentPage,
+        totalPages: state.totalPages,
+        activeParagraph: currentPara ? currentPara.text : "",
+        activeLang: state.pageLangInfo || { name: "English", locale: "en-US", rtl: false },
+        pageText: state.pageFullText.slice(0, 4500)
+      };
+    }
+
+    async function fetchDictionaryDefinitionObj(word) {
+      const clean = (word || "").replace(/[^a-zA-Z-]/g, "").trim().toLowerCase();
+      if (!clean) return null;
+      try {
+        const res = await fetch(
+          "https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(clean)
+        );
+        if (!res.ok) return null;
+        const data = await res.json();
+        const entry = data[0];
+        const meaning = entry && entry.meanings && entry.meanings[0];
+        const def = meaning && meaning.definitions && meaning.definitions[0];
+        return {
+          word: entry.word,
+          partOfSpeech: meaning ? meaning.partOfSpeech : "",
+          definition: def ? def.definition : "",
+          example: def && def.example ? def.example : ""
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function pickKeyWordFromText(text) {
+      const stopWords = new Set([
+        "the", "and", "that", "have", "for", "not", "with", "you", "this", "but",
+        "his", "from", "they", "will", "would", "there", "their", "what", "about",
+        "which", "when", "make", "like", "time", "just", "know", "take", "into",
+        "year", "your", "some", "could", "them", "than", "then", "now", "look"
+      ]);
+      const words = (text || "")
+        .split(/[s.,;:!?()"'«»۔،؟]+/)
+        .map((w) => w.trim())
+        .filter((w) => w.length >= 4 && !stopWords.has(w.toLowerCase()));
+      words.sort((a, b) => b.length - a.length);
+      return words[0] || "";
+    }
+
+    function extractRelevantParagraphs(question) {
+      const qTokens = (question || "")
+        .toLowerCase()
+        .split(/[s.,;:!?()"'«»۔،؟]+/)
+        .filter((t) => t.length >= 3);
+      if (!qTokens.length || !state.paragraphs.length) return [];
+
+      return state.paragraphs
+        .map((p, idx) => {
+          const lower = p.text.toLowerCase();
+          let score = 0;
+          qTokens.forEach((tok) => {
+            if (lower.includes(tok)) score += 1;
+          });
+          return { idx, text: p.text, score };
+        })
+        .filter((item) => item.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+    }
+
+    async function generateBuiltInTutorReply(userPrompt, actionType, ctx) {
+      const wantUrdu =
+        state.tutorLangMode === "ur" ||
+        state.tutorLangMode === "bilingual" ||
+        (state.tutorLangMode === "auto" &&
+          (detectLanguageInfo(userPrompt).locale.startsWith("ur") ||
+            ctx.activeLang.locale.startsWith("ur")));
+
+      if (!ctx.activeParagraph && !ctx.pageText) {
+        return wantUrdu
+          ? "براہ کرم پہلے کوئی کتاب، PDF، تصویر یا متن لوڈ کریں تاکہ میں اس کی وضاحت کر سکوں اور آپ کے سوالات کے جواب دے سکوں۔"
+          : "Please load a book, PDF, image, or pasted text first so I can explain passages, define words, and answer questions.";
+      }
+
+      if (actionType === "define") {
+        const targetWord =
+          (userPrompt && userPrompt.replace(/^defines+/i, "").trim()) ||
+          pickKeyWordFromText(ctx.activeParagraph);
+        if (!targetWord) {
+          return wantUrdu
+            ? "اس عبارت میں تعریف کے لیے کوئی واضح لفظ نہیں ملا۔ کسی لفظ پر ڈبل کلک کریں یا نیچے لفظ لکھیں۔"
+            : "I couldn't find a specific word to define. Double-click any word in the reader or type it below.";
+        }
+        const dict = await fetchDictionaryDefinitionObj(targetWord);
+        if (dict && dict.definition) {
+          const enReply =
+            '📖 "' + dict.word + '"' +
+            (dict.partOfSpeech ? " (" + dict.partOfSpeech + ")" : "") +
+            ": " + dict.definition +
+            (dict.example ? '
+Example: "' + dict.example + '"' : "");
+          return wantUrdu
+            ? '📖 لفظ "' + dict.word + '" کا مطلب:
+' + enReply
+            : enReply;
+        }
+        return wantUrdu
+          ? 'لفظ "' + targetWord + '" اس عبارت میں استعمال ہوا ہے: "' + ctx.activeParagraph + '"۔'
+          : 'The word "' + targetWord + '" appears in this passage: "' + ctx.activeParagraph + '".';
+      }
+
+      if (actionType === "summary") {
+        const topParas = state.paragraphs.slice(0, 4).map((p, i) => (i + 1) + ". " + p.text);
+        const header = wantUrdu
+          ? "📝 موجودہ صفحے کا خلاصہ (صفحہ " + ctx.page + "/" + ctx.totalPages + "):"
+          : "📝 Page Summary (Page " + ctx.page + "/" + ctx.totalPages + "):";
+        return header + "
+
+" + topParas.join("
+");
+      }
+
+      if (actionType === "quiz") {
+        const keyWord = pickKeyWordFromText(ctx.activeParagraph);
+        return wantUrdu
+          ? '❓ مشقی سوال:
+اس عبارت کا مرکزی خیال کیا ہے؟
+"' + ctx.activeParagraph + '"
+
+' +
+            (keyWord ? 'اشارہ: "' + keyWord + '" کے مفہوم پر غور کریں۔' : "اپنا جواب بول کر یا لکھ کر بتائیں!")
+          : '❓ Practice Question:
+In your own words, what is the main idea of this passage?
+"' + ctx.activeParagraph + '"
+
+' +
+            (keyWord ? 'Hint: Focus on "' + keyWord + '". Speak or type your answer below!' : "Speak or type your answer below!");
+      }
+
+      if (actionType === "simple" || actionType === "explain") {
+        const keyWord = pickKeyWordFromText(ctx.activeParagraph);
+        const dict = keyWord ? await fetchDictionaryDefinitionObj(keyWord) : null;
+        return wantUrdu
+          ? '✨ سادہ وضاحت:
+"' + ctx.activeParagraph + '"
+
+• زبان: ' + ctx.activeLang.name +
+            (keyWord ? '
+• اہم لفظ: "' + keyWord + '"' + (dict ? " — " + dict.definition : "") : "")
+          : '✨ Passage Explanation:
+"' + ctx.activeParagraph + '"
+
+• Language: ' + ctx.activeLang.name +
+            (keyWord ? '
+• Key Word: "' + keyWord + '"' + (dict ? " (" + dict.partOfSpeech + "): " + dict.definition : "") : "");
+      }
+
+      const matches = extractRelevantParagraphs(userPrompt);
+      if (matches.length) {
+        const citations = matches.map((m) => "• " + m.text).join("
+");
+        return wantUrdu
+          ? "آپ کے سوال سے متعلق متن میں یہ حصے ملے ہیں:
+
+" + citations
+          : "Here are the most relevant passages from your reading material:
+
+" + citations;
+      }
+
+      return wantUrdu
+        ? 'موجودہ صفحے کی عبارت: "' + ctx.activeParagraph + '"۔ اس کے بارے میں کوئی مخصوص سوال پوچھیں۔'
+        : 'Current passage: "' + ctx.activeParagraph + '". Ask a specific question about this text.';
+    }
+
+    async function callGeminiTutorApi(userPrompt, actionType, ctx) {
+      const langInstruction =
+        state.tutorLangMode === "ur"
+          ? "Respond clearly in natural Urdu (اردو)."
+          : state.tutorLangMode === "en"
+          ? "Respond clearly in English."
+          : state.tutorLangMode === "bilingual"
+          ? "Respond bilingually with clear English followed by natural Urdu (اردو)."
+          : "Respond in the same language as the user's question (or the passage language if a quick button was clicked).";
+
+      const systemPrompt =
+        "You are an encouraging, accessible Voice AI Reading Tutor built into a multi-language book, PDF, and image reader for visually impaired students. " +
+        "Keep answers concise, conversational, and easy to listen to via TTS (avoid ASCII art or markdown tables). " +
+        langInstruction;
+
+      const userMessage =
+        "Document: " + ctx.fileName + " (Page " + ctx.page + "/" + ctx.totalPages + ")
+" +
+        "Active Paragraph: " + ctx.activeParagraph + "
+" +
+        "Full Page Context:
+" + ctx.pageText + "
+
+" +
+        "Student Request (" + actionType + "): " + userPrompt;
+
+      const response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
+        encodeURIComponent(state.tutorApiKey),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userMessage }] }]
+          })
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Gemini API returned HTTP " + response.status);
+      }
+      const data = await response.json();
+      const replyText =
+        data &&
+        data.candidates &&
+        data.candidates[0] &&
+        data.candidates[0].content &&
+        data.candidates[0].content.parts &&
+        data.candidates[0].content.parts.map((p) => p.text || "").join("").trim();
+
+      if (!replyText) throw new Error("Empty response from Gemini API");
+      return replyText;
+    }
+
+    async function handleTutorQuery(userPrompt, actionType = "qa", forceSpeak) {
+      const shouldSpeak = typeof forceSpeak === "boolean" ? forceSpeak : state.tutorAutoSpeak;
+      const ctx = getActiveReadingContext();
+      appendTutorMessage("user", userPrompt, false);
+      const thinkingNode = appendTutorMessage("ai", "Thinking...", false);
+
+      try {
+        let reply = "";
+        if (state.tutorApiKey) {
+          try {
+            reply = await callGeminiTutorApi(userPrompt, actionType, ctx);
+          } catch (apiErr) {
+            const fallback = await generateBuiltInTutorReply(userPrompt, actionType, ctx);
+            reply = fallback + "
+
+(Note: Live API fallback — " + apiErr.message + ")";
+          }
+        } else {
+          reply = await generateBuiltInTutorReply(userPrompt, actionType, ctx);
+        }
+
+        thinkingNode.remove();
+        appendTutorMessage("ai", reply, shouldSpeak);
+      } catch (err) {
+        thinkingNode.remove();
+        appendTutorMessage("ai", "Tutor error: " + err.message, false);
+      }
+    }
+
+    function runTutorAction(actionType) {
+      const prompts = {
+        explain: "Explain this active passage clearly.",
+        simple: "Rewrite and explain this passage in very simple words.",
+        define: "Define the key difficult word in this passage.",
+        summary: "Summarize the key points of this page.",
+        quiz: "Ask me a quick comprehension question about this passage."
+      };
+      handleTutorQuery(prompts[actionType] || "Explain this passage.", actionType, state.tutorAutoSpeak);
+    }
+
+    document.querySelectorAll("[data-tutor-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        runTutorAction(btn.getAttribute("data-tutor-action"));
+      });
+    });
+
+    el.tutorAskBtn.addEventListener("click", () => {
+      const q = el.tutorInput.value.trim();
+      if (!q) return;
+      el.tutorInput.value = "";
+      handleTutorQuery(q, "qa", state.tutorAutoSpeak);
+    });
+
+    el.tutorInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const q = el.tutorInput.value.trim();
+        if (!q) return;
+        el.tutorInput.value = "";
+        handleTutorQuery(q, "qa", state.tutorAutoSpeak);
+      }
+    });
+
+    // =========================================================================
+    // Smart Bookmarks & JSON Export
+    // =========================================================================
+    function saveBookmarksToStorage() {
+      localStorage.setItem("hamza_smart_bookmarks_v1", JSON.stringify(state.bookmarks));
+      renderBookmarks();
+    }
+
+    function addSmartBookmark() {
+      if (!state.paragraphs.length) {
+        setStatus("Load content before adding a bookmark.");
+        return;
+      }
+      const p = state.paragraphs[state.activeParaIndex] || state.paragraphs[0];
+      const bm = {
+        id: Date.now(),
+        fileName: state.fileName,
+        page: state.currentPage,
+        paraIndex: state.activeParaIndex,
+        snippet: p.text.slice(0, 85) + (p.text.length > 85 ? "..." : ""),
+        createdAt: new Date().toISOString()
+      };
+      state.bookmarks.unshift(bm);
+      saveBookmarksToStorage();
+      setStatus("Bookmarked Page " + bm.page + ".");
+    }
+
+    function renderBookmarks() {
+      el.bmCount.textContent = String(state.bookmarks.length);
+      if (!state.bookmarks.length) {
+        el.bookmarksList.innerHTML =
+          '<div class="list-item"><span style="color: var(--text-muted);">No bookmarks saved yet.</span></div>';
+        return;
+      }
+
+      el.bookmarksList.innerHTML = state.bookmarks
+        .map(
+          (bm) =>
+            '<div class="list-item">' +
+            '<div class="list-item-text" data-bm-id="' + bm.id + '">' +
+            '<span class="badge">P.' + bm.page + "</span>" +
+            escapeHtml(bm.snippet) +
+            "</div>" +
+            '<button type="button" class="danger" data-bm-del="' + bm.id + '" aria-label="Delete bookmark">✕</button>' +
+            "</div>"
+        )
+        .join("");
+
+      el.bookmarksList.querySelectorAll("[data-bm-id]").forEach((node) => {
+        node.addEventListener("click", async () => {
+          const id = Number(node.getAttribute("data-bm-id"));
+          const bm = state.bookmarks.find((item) => item.id === id);
+          if (!bm) return;
+          if (state.fileType === "pdf" && state.pdfDoc && bm.page !== state.currentPage) {
+            await loadPdfPage(bm.page);
+          }
+          jumpToParagraph(bm.paraIndex || 0, true);
+        });
+      });
+
+      el.bookmarksList.querySelectorAll("[data-bm-del]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.getAttribute("data-bm-del"));
+          state.bookmarks = state.bookmarks.filter((item) => item.id !== id);
+          saveBookmarksToStorage();
+        });
+      });
+    }
+
+    el.addBookmarkBtn.addEventListener("click", addSmartBookmark);
+
+    el.exportJsonBtn.addEventListener("click", () => {
+      toggleMoreMenu(false);
+      const blob = new Blob([JSON.stringify(state.bookmarks, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "smart-bookmarks.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus("Exported " + state.bookmarks.length + " bookmarks.");
+    });
+
+    // =========================================================================
+    // Quick Dictionary
+    // =========================================================================
+    async function lookupDictionary(rawWord) {
+      const word = (rawWord || "").replace(/[^a-zA-Z-]/g, "").trim().toLowerCase();
+      if (!word) {
+        if (rawWord && rawWord.trim()) {
+          handleTutorQuery('Explain the meaning of "' + rawWord.trim() + '" in this passage.', "define", state.tutorAutoSpeak);
+        }
+        return;
+      }
+      el.dictInput.value = word;
+      el.dictResult.textContent = 'Looking up "' + word + '"...';
+
+      const dict = await fetchDictionaryDefinitionObj(word);
+      if (dict && dict.definition) {
+        el.dictResult.innerHTML =
+          "<strong>" + escapeHtml(dict.word) + "</strong>" +
+          (dict.partOfSpeech ? " <em>(" + escapeHtml(dict.partOfSpeech) + ")</em>" : "") +
+          ": " + escapeHtml(dict.definition) +
+          '<div style="margin-top:6px;"><button type="button" id="dictAskTutorBtn" class="chip">🎓 Explain in Context</button></div>';
+        const askBtn = document.getElementById("dictAskTutorBtn");
+        if (askBtn) {
+          askBtn.addEventListener("click", () => {
+            handleTutorQuery('Define and explain "' + word + '" in the context of this passage.', "define", state.tutorAutoSpeak);
+          });
+        }
+      } else {
+        el.dictResult.innerHTML =
+          'No English dictionary entry found for "' + escapeHtml(word) + '". ' +
+          '<button type="button" id="dictAskTutorBtn" class="chip">🎓 Ask AI Tutor</button>';
+        const askBtn = document.getElementById("dictAskTutorBtn");
+        if (askBtn) {
+          askBtn.addEventListener("click", () => {
+            handleTutorQuery('Explain the meaning of "' + (rawWord || word) + '" in this passage.', "define", state.tutorAutoSpeak);
+          });
+        }
+      }
+    }
+
+    el.dictSearchBtn.addEventListener("click", () => lookupDictionary(el.dictInput.value));
+    el.dictInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") lookupDictionary(el.dictInput.value);
+    });
+
+    el.readerView.addEventListener("dblclick", () => {
+      const sel = window.getSelection();
+      const selectedText = sel ? sel.toString().trim() : "";
+      if (selectedText) {
+        const firstToken = selectedText.split(/s+/)[0];
+        lookupDictionary(firstToken);
+      }
+    });
+
+    // =========================================================================
+    // Download Audio (WAV) Generator
+    // =========================================================================
+    function generateWavBlobFromText(text) {
+      const sampleRate = 16000;
+      const clean = text.slice(0, 1200);
+      const charDuration = 0.045;
+      const totalSamples = Math.max(sampleRate, Math.floor(clean.length * charDuration * sampleRate));
+      const buffer = new ArrayBuffer(44 + totalSamples * 2);
+      const view = new DataView(buffer);
+
+      function writeStr(offset, s) {
+        for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+      }
+
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + totalSamples * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, totalSamples * 2, true);
+
+      const samplesPerChar = Math.floor(sampleRate * charDuration);
+      let sampleIdx = 0;
+      for (let i = 0; i < clean.length && sampleIdx < totalSamples; i++) {
+        const code = clean.charCodeAt(i);
+        const isSpace = /s/.test(clean[i]);
+        const freq = isSpace ? 0 : 240 + (code % 48) * 11;
+        for (let s = 0; s < samplesPerChar && sampleIdx < totalSamples; s++, sampleIdx++) {
+          const env = Math.sin((Math.PI * s) / samplesPerChar);
+          const val = freq ? Math.sin((2 * Math.PI * freq * s) / sampleRate) * env * 0.25 : 0;
+          view.setInt16(44 + sampleIdx * 2, Math.max(-1, Math.min(1, val)) * 32767, true);
+        }
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    el.downloadWavBtn.addEventListener("click", () => {
+      toggleMoreMenu(false);
+      if (!state.pageFullText) {
+        setStatus("Load content before downloading WAV audio.");
+        return;
+      }
+      const wavBlob = generateWavBlobFromText(state.pageFullText);
+      const url = URL.createObjectURL(wavBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = (state.fileName.replace(/.[^.]+$/, "") || "reader-audio") + ".wav";
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus("WAV audio file downloaded.");
+    });
+
+    // Initial render
+    renderBookmarks();
+    renderHighlights();
+    updatePageControls();
+    updateTutorContextBanner();
+    if ("speechSynthesis" in window) populateVoices();
+  </script>
+</body>
 </html>
